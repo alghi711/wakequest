@@ -1,0 +1,458 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/app/widgets/brutal_widgets.dart';
+import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/features/challenges/models/challenge_combination_draft.dart';
+import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
+import 'package:wakequest/features/challenges/presentation/challenge_runner_page.dart';
+import 'package:wakequest/features/challenges/presentation/widgets/challenge_difficulty_selector.dart';
+
+/// Dedicated Neo-Brutalist Pop page for building, ordering, tuning, and testing
+/// a multi-challenge combination chain attached to a WakeQuest alarm.
+class ChallengeCombinationPage extends StatefulWidget {
+  const ChallengeCombinationPage({
+    super.key,
+    this.initialDraft,
+  });
+
+  final ChallengeCombinationDraft? initialDraft;
+
+  @override
+  State<ChallengeCombinationPage> createState() =>
+      _ChallengeCombinationPageState();
+}
+
+class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
+  late ChallengeCombinationDraft _draft;
+  int _nextId = 200;
+
+  @override
+  void initState() {
+    super.initState();
+    _draft = widget.initialDraft ?? ChallengeCombinationDraft.mockSample();
+    for (final step in _draft.steps) {
+      if (step.id >= _nextId) _nextId = step.id + 1;
+    }
+  }
+
+  Color _accentFor(ChallengeType type) {
+    return switch (type) {
+      ChallengeType.math => WakeQuestColors.popYellow,
+      ChallengeType.memory => WakeQuestColors.popPurple,
+      ChallengeType.puzzle => WakeQuestColors.popSky,
+      ChallengeType.typing => WakeQuestColors.popLime,
+      ChallengeType.qr => WakeQuestColors.popGreen,
+      ChallengeType.photo => WakeQuestColors.popPeach,
+    };
+  }
+
+  void _addStep(ChallengeType type) {
+    if (_draft.isAtLimit) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Maksimal ${_draft.maxSteps} tantangan dalam satu rangkaian.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+    setState(() {
+      _draft = _draft.copyWith(
+        steps: [
+          ..._draft.steps,
+          AlarmChallengeConfig(
+            id: _nextId++,
+            type: type,
+            difficulty: ChallengeDifficulty.medium,
+            sequenceOrder: _draft.stepCount + 1,
+          ),
+        ],
+      );
+    });
+  }
+
+  void _removeAt(int index) {
+    final next = List<AlarmChallengeConfig>.from(_draft.steps)..removeAt(index);
+    setState(() => _draft = _draft.copyWith(steps: next));
+  }
+
+  void _moveStep(int index, int delta) {
+    final target = index + delta;
+    if (target < 0 || target >= _draft.stepCount) return;
+    final next = List<AlarmChallengeConfig>.from(_draft.steps);
+    final item = next.removeAt(index);
+    next.insert(target, item);
+    setState(() => _draft = _draft.copyWith(steps: next));
+  }
+
+  void _updateDifficulty(int index, ChallengeDifficulty difficulty) {
+    final next = List<AlarmChallengeConfig>.from(_draft.steps);
+    next[index] = next[index].copyWith(difficulty: difficulty);
+    setState(() => _draft = _draft.copyWith(steps: next));
+  }
+
+  Future<void> _previewCombination() async {
+    if (_draft.steps.isEmpty) return;
+    await Navigator.of(context).push<ChallengeRunResult>(
+      MaterialPageRoute(
+        builder: (_) => ChallengeRunnerPage(
+          session: ChallengeRunSession(
+            alarmLabel: '${_draft.alarmLabel} (Simulasi Gabungan)',
+            challenges: _draft.steps,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: WakeQuestColors.canvas,
+      appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Center(
+            child: BrutalSquareActionButton(
+              icon: Icons.arrow_back_rounded,
+              tooltip: 'Kembali',
+              size: 40,
+              onTap: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ),
+        title: const Text('Gabung Tantangan'),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Chain overview hero card
+                BrutalFolderCard(
+                  key: const Key('combo-overview-card'),
+                  tabColor: WakeQuestColors.popYellow,
+                  tabLabel: 'RANGKAIAN TANTANGAN',
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const BrutalIconSquare(
+                            icon: Icons.layers_rounded,
+                            color: WakeQuestColors.popYellow,
+                            size: 42,
+                            iconSize: 22,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _draft.alarmLabel,
+                                  key: const Key('combo-alarm-label'),
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                    color: WakeQuestColors.ink,
+                                  ),
+                                ),
+                                Text(
+                                  '${_draft.stepCount}/${_draft.maxSteps} tahap · ${_draft.formattedEstimatedDuration} · ${_draft.intensityLabel}',
+                                  key: const Key('combo-summary-metrics'),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: WakeQuestColors.inkMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_draft.steps.isNotEmpty)
+                            OutlinedButton.icon(
+                              key: const Key('combo-preview-run-button'),
+                              onPressed: _previewCombination,
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                minimumSize: const Size(0, 36),
+                              ),
+                              icon: const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 17,
+                              ),
+                              label: const Text(
+                                'Uji',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (_draft.steps.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          key: const Key('combo-flow-chain'),
+                          spacing: 6,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            for (var i = 0; i < _draft.stepCount; i++) ...[
+                              BrutalTag(
+                                label: '${i + 1}. ${_draft.steps[i].type.label}',
+                                color: _accentFor(_draft.steps[i].type),
+                              ),
+                              if (i < _draft.stepCount - 1)
+                                const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 14,
+                                  color: WakeQuestColors.ink,
+                                ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                // Quick add strip
+                const Text(
+                  'Tambah Tantangan ke Rangkaian',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w900,
+                    color: WakeQuestColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final type in ChallengeType.values)
+                      ActionChip(
+                        key: Key('combo-add-${type.code}'),
+                        avatar: Icon(
+                          type.icon,
+                          size: 16,
+                          color: WakeQuestColors.ink,
+                        ),
+                        label: Text('+ ${type.label}'),
+                        backgroundColor: _accentFor(type).withValues(alpha: 0.35),
+                        onPressed: () => _addStep(type),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+
+                // Ordered steps list
+                const Text(
+                  'Urutan Eksekusi',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w900,
+                    color: WakeQuestColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (_draft.steps.isEmpty)
+                  BrutalBox(
+                    key: const Key('combo-empty-state'),
+                    color: WakeQuestColors.surfaceTint,
+                    radius: 14,
+                    shadowOffset: const Offset(2, 2),
+                    padding: const EdgeInsets.all(16),
+                    child: const Text(
+                      'Belum ada tantangan dalam rangkaian. Ketuk salah satu tombol + di atas untuk memulai.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: WakeQuestColors.inkMuted,
+                      ),
+                    ),
+                  )
+                else
+                  for (var i = 0; i < _draft.stepCount; i++) ...[
+                    _ComboStepCard(
+                      index: i,
+                      step: _draft.steps[i],
+                      accent: _accentFor(_draft.steps[i].type),
+                      onMoveUp: i > 0 ? () => _moveStep(i, -1) : null,
+                      onMoveDown: i < _draft.stepCount - 1
+                          ? () => _moveStep(i, 1)
+                          : null,
+                      onRemove: () => _removeAt(i),
+                      onDifficultyChanged: (d) => _updateDifficulty(i, d),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+              ],
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          decoration: const BoxDecoration(
+            color: WakeQuestColors.canvas,
+            border: Border(
+              top: BorderSide(color: WakeQuestColors.ink, width: 2),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: SizedBox(
+                      height: 48,
+                      child: OutlinedButton(
+                        key: const Key('combo-cancel-button'),
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Batal'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: SizedBox(
+                      height: 48,
+                      child: FilledButton.icon(
+                        key: const Key('combo-save-button'),
+                        onPressed: () => Navigator.of(context).pop(_draft.steps),
+                        icon: const Icon(Icons.check_rounded),
+                        label: Text('Simpan Gabungan (${_draft.stepCount})'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComboStepCard extends StatelessWidget {
+  const _ComboStepCard({
+    required this.index,
+    required this.step,
+    required this.accent,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    required this.onRemove,
+    required this.onDifficultyChanged,
+  });
+
+  final int index;
+  final AlarmChallengeConfig step;
+  final Color accent;
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveDown;
+  final VoidCallback onRemove;
+  final ValueChanged<ChallengeDifficulty> onDifficultyChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return BrutalBox(
+      key: Key('combo-step-card-$index'),
+      color: WakeQuestColors.card,
+      radius: 14,
+      shadowOffset: const Offset(3, 3),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: WakeQuestColors.ink, width: 1.8),
+                ),
+                child: Text(
+                  '${index + 1}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: WakeQuestColors.ink,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  step.type.title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: WakeQuestColors.ink,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: Key('combo-move-up-$index'),
+                tooltip: 'Naikkan',
+                onPressed: onMoveUp,
+                icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                visualDensity: VisualDensity.compact,
+              ),
+              IconButton(
+                key: Key('combo-move-down-$index'),
+                tooltip: 'Turunkan',
+                onPressed: onMoveDown,
+                icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                visualDensity: VisualDensity.compact,
+              ),
+              IconButton(
+                key: Key('combo-remove-$index'),
+                tooltip: 'Hapus',
+                onPressed: onRemove,
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: WakeQuestColors.popPink,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          if (step.type.supportsDifficulty) ...[
+            const SizedBox(height: 10),
+            ChallengeDifficultySelector(
+              challengeType: step.type,
+              selected: step.difficulty,
+              keyPrefix: 'combo-diff-$index',
+              onChanged: onDifficultyChanged,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

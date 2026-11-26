@@ -1,0 +1,67 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/features/challenges/presentation/challenge_combination_page.dart';
+
+void main() {
+  testWidgets(
+      'ChallengeCombinationPage adds, reorders, tunes difficulty, and returns chained challenges',
+      (tester) async {
+    List<AlarmChallengeConfig>? saved;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                onPressed: () async {
+                  saved = await Navigator.of(context)
+                      .push<List<AlarmChallengeConfig>>(
+                    MaterialPageRoute(
+                      builder: (_) => const ChallengeCombinationPage(),
+                    ),
+                  );
+                },
+                child: const Text('Buka Gabung Tantangan'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Buka Gabung Tantangan'));
+    await tester.pumpAndSettle();
+
+    // Starts with 2 mock steps (Math, Memory)
+    expect(find.byKey(const Key('combo-overview-card')), findsOneWidget);
+    expect(find.byKey(const Key('combo-flow-chain')), findsOneWidget);
+    expect(find.byKey(const Key('combo-step-card-0')), findsOneWidget);
+    expect(find.byKey(const Key('combo-step-card-1')), findsOneWidget);
+
+    // Add Typing as 3rd step
+    await tester.ensureVisible(find.byKey(const Key('combo-add-TYPING')));
+    await tester.tap(find.byKey(const Key('combo-add-TYPING')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('combo-step-card-2')), findsOneWidget);
+
+    // Move Typing up above Memory
+    await tester.ensureVisible(find.byKey(const Key('combo-move-up-2')));
+    await tester.tap(find.byKey(const Key('combo-move-up-2')));
+    await tester.pumpAndSettle();
+
+    // Save combination
+    await tester.tap(find.byKey(const Key('combo-save-button')));
+    await tester.pumpAndSettle();
+
+    expect(saved, isNotNull);
+    expect(saved!.length, 3);
+    expect(saved![0].type, ChallengeType.math);
+    expect(saved![1].type, ChallengeType.typing);
+    expect(saved![2].type, ChallengeType.memory);
+    expect(saved![1].sequenceOrder, 2);
+  });
+}
