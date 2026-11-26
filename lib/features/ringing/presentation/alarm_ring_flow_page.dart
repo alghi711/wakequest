@@ -22,6 +22,7 @@ class AlarmRingFlowPage extends StatefulWidget {
     this.initialSession,
     this.initialNow,
     this.fullScreenIntentGranted = true,
+    this.onRequestFullScreenPermission,
     this.mathProblemsOverride,
     this.memorySequenceOverride,
     this.memoryAutoHide = true,
@@ -34,6 +35,7 @@ class AlarmRingFlowPage extends StatefulWidget {
   final AlarmRingSession? initialSession;
   final DateTime? initialNow;
   final bool fullScreenIntentGranted;
+  final VoidCallback? onRequestFullScreenPermission;
   final List<MathProblem>? mathProblemsOverride;
   final List<int>? memorySequenceOverride;
   final bool memoryAutoHide;
@@ -152,6 +154,7 @@ class _AlarmRingFlowPageState extends State<AlarmRingFlowPage> {
           session: _ringSession,
           initialNow: widget.initialNow,
           fullScreenIntentGranted: widget.fullScreenIntentGranted,
+          onRequestFullScreenPermission: widget.onRequestFullScreenPermission,
           onStartChallenge: _enterChallenges,
           onDismissDirect: _completeDirectly,
           onSnooze: _handleSnoozed,

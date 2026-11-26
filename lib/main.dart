@@ -214,10 +214,18 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
     final session = nextAlarm != null
         ? AlarmRingSession.fromAlarm(nextAlarm)
         : AlarmRingSession.mockSample();
+    final fullScreenGranted = widget.permissionRepository
+            ?.isGranted(AppPermissionType.fullScreenIntent) ??
+        true;
 
     await Navigator.of(context).push<AlarmCompletionSummary>(
       MaterialPageRoute(
-        builder: (_) => AlarmRingFlowPage(initialSession: session),
+        builder: (_) => AlarmRingFlowPage(
+          initialSession: session,
+          fullScreenIntentGranted: fullScreenGranted,
+          onRequestFullScreenPermission: () => widget.permissionRepository
+              ?.setPermission(AppPermissionType.fullScreenIntent, true),
+        ),
       ),
     );
   }
