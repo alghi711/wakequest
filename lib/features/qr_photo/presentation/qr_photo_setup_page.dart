@@ -3,6 +3,7 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/qr_photo/models/qr_photo_config.dart';
+import 'package:wakequest/features/qr_photo/presentation/qr_register_scan_page.dart';
 
 /// Neo-Brutalist Pop configuration hub for QR Code & Local Photo Recognition
 /// wake-up challenges, running 100% offline with camera permission & fallback controls.
@@ -97,8 +98,21 @@ class _QrPhotoSetupPageState extends State<QrPhotoSetupPage> {
       }
       return;
     }
-    // Simulated instant registration in standalone preview
-    _applyQrTemplate(QrTargetDraft.sampleTemplates.first);
+    final scanned = await Navigator.of(context).push<QrTargetDraft>(
+      MaterialPageRoute(
+        builder: (_) => QrRegisterScanPage(
+          initialTarget: _qrTarget,
+          cameraPermissionGranted: _cameraGranted,
+        ),
+      ),
+    );
+    if (scanned != null && mounted) {
+      setState(() {
+        _qrTarget = scanned;
+        _qrLabelController.text = scanned.label;
+        _qrValueController.text = scanned.qrValue;
+      });
+    }
   }
 
   Future<void> _handleTestPhotoRecognition() async {
