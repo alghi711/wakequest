@@ -9,6 +9,9 @@ import 'package:wakequest/features/challenges/presentation/widgets/memory_challe
 import 'package:wakequest/features/challenges/presentation/widgets/puzzle_challenge_panel.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/typing_challenge_panel.dart';
 import 'package:wakequest/features/challenges/state/challenge_run_controller.dart';
+import 'package:wakequest/features/qr_photo/models/qr_photo_config.dart';
+import 'package:wakequest/features/qr_photo/presentation/photo_challenge_panel.dart';
+import 'package:wakequest/features/qr_photo/presentation/qr_challenge_panel.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/emergency_stop_control.dart';
 
 /// Full-screen WakeQuest Challenge Runner host page.
@@ -148,14 +151,39 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
           onWrongAttempt: _recordWrongAttempt,
         );
       case ChallengeType.qr:
-      case ChallengeType.photo:
-        return _MockChallengeBody(
+        final qrVal = (active.config['qrValue'] as String? ?? '').trim();
+        final qrLabel = (active.config['qrLabel'] as String? ?? '').trim();
+        final qrTarget = qrVal.isNotEmpty
+            ? QrTargetDraft(
+                label: qrLabel.isEmpty ? 'QR Terdaftar' : qrLabel,
+                qrValue: qrVal,
+              )
+            : QrTargetDraft.sampleTemplates.first;
+        return QrChallengePanel(
           key: stepKey,
-          challenge: active,
-          onSimulateSuccess: _completeCurrentStep,
-          onSimulateWrong: () => _recordWrongAttempt(
-            'Jawaban belum tepat. Coba lagi!',
-          ),
+          expectedTarget: qrTarget,
+          onCompleted: _completeCurrentStep,
+          onWrongAttempt: _recordWrongAttempt,
+        );
+      case ChallengeType.photo:
+        final photoLabel =
+            (active.config['targetLabel'] as String? ?? '').trim();
+        final photoTarget = photoLabel.isNotEmpty
+            ? PhotoTargetDraft(
+                targetLabel: photoLabel,
+                displayName: (active.config['displayName'] as String? ??
+                    photoLabel),
+                confidenceThreshold:
+                    (active.config['confidenceThreshold'] as num?)
+                            ?.toDouble() ??
+                        0.65,
+              )
+            : PhotoTargetDraft.defaultTarget();
+        return PhotoChallengePanel(
+          key: stepKey,
+          target: photoTarget,
+          onCompleted: _completeCurrentStep,
+          onWrongAttempt: _recordWrongAttempt,
         );
     }
   }
@@ -442,79 +470,6 @@ class _SequenceStepChip extends StatelessWidget {
               fontWeight: FontWeight.w800,
               color: WakeQuestColors.ink,
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MockChallengeBody extends StatelessWidget {
-  const _MockChallengeBody({
-    super.key,
-    required this.challenge,
-    required this.onSimulateSuccess,
-    required this.onSimulateWrong,
-  });
-
-  final AlarmChallengeConfig challenge;
-  final VoidCallback onSimulateSuccess;
-  final VoidCallback onSimulateWrong;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: WakeQuestColors.canvas,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: WakeQuestColors.ink, width: 1.8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Simulasi ${challenge.type.label} (${challenge.difficulty.label})',
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-              color: WakeQuestColors.ink,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Selesaikan tantangan aktif ini untuk lanjut ke tahap berikutnya atau mematikan alarm.',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: WakeQuestColors.inkMuted,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  key: const Key('challenge-mock-wrong-button'),
-                  onPressed: onSimulateWrong,
-                  child: const Text('Coba Salah'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 2,
-                child: FilledButton.icon(
-                  key: const Key('challenge-mock-solve-button'),
-                  onPressed: onSimulateSuccess,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: WakeQuestColors.popGreen,
-                    foregroundColor: WakeQuestColors.ink,
-                  ),
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Selesaikan Tahap'),
-                ),
-              ),
-            ],
           ),
         ],
       ),
