@@ -188,6 +188,57 @@ class MainActivity : FlutterActivity() {
                         )
                     }
 
+                    "getAlarmForegroundStatus" -> {
+                        result.success(
+                            AlarmForegroundService.getForegroundStatus(applicationContext)
+                        )
+                    }
+
+                    "startAlarmForegroundService" -> {
+                        val alarmId = call.argument<Int>("alarmId") ?: -1
+                        if (alarmId <= 0) {
+                            result.error("INVALID_ARGS", "alarmId must be > 0", null)
+                            return@setMethodCallHandler
+                        }
+                        val serviceIntent = Intent(
+                            applicationContext,
+                            AlarmForegroundService::class.java
+                        ).apply {
+                            action = AlarmScheduler.ACTION_ALARM_TRIGGER
+                            putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
+                            putExtra(
+                                AlarmScheduler.EXTRA_ALARM_LABEL,
+                                call.argument<String>("label").orEmpty()
+                            )
+                            putExtra(
+                                AlarmScheduler.EXTRA_SOUND_SOURCE,
+                                call.argument<String>("soundSource") ?: "BUNDLED"
+                            )
+                            putExtra(
+                                AlarmScheduler.EXTRA_SOUND_URI,
+                                call.argument<String>("soundUri") ?: "sunrise_chime"
+                            )
+                            putExtra(
+                                AlarmScheduler.EXTRA_VIBRATION_PATTERN,
+                                call.argument<String>("vibrationPattern") ?: "STANDARD"
+                            )
+                            putExtra(
+                                AlarmScheduler.EXTRA_GENTLE_WAKE,
+                                call.argument<Boolean>("gentleWakeEnabled") ?: true
+                            )
+                            putExtra(
+                                AlarmScheduler.EXTRA_VOLUME_START,
+                                call.argument<Int>("volumeStart") ?: 20
+                            )
+                            putExtra(
+                                AlarmScheduler.EXTRA_VOLUME_MAX,
+                                call.argument<Int>("volumeMax") ?: 80
+                            )
+                        }
+                        ContextCompat.startForegroundService(applicationContext, serviceIntent)
+                        result.success(true)
+                    }
+
                     else -> result.notImplemented()
                 }
             }

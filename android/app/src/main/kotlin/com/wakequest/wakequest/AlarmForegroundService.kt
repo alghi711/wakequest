@@ -7,13 +7,17 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 
 class AlarmForegroundService : Service() {
     companion object {
@@ -23,6 +27,24 @@ class AlarmForegroundService : Service() {
         private const val NOTIFICATION_ID = 41001
         private const val WAKELOCK_TIMEOUT_MS = 10 * 60 * 1000L
         private const val ACTIVE_PREFS = "wakequest_active_ring"
+
+        @Volatile
+        private var runningInstance: AlarmForegroundService? = null
+
+        fun getForegroundStatus(context: Context): Map<String, Any?> {
+            val prefs = context.getSharedPreferences(ACTIVE_PREFS, Context.MODE_PRIVATE)
+            val activeId = prefs.getInt("active_alarm_id", -1)
+            val label = prefs.getString("active_alarm_label", null)
+            val startedAt = prefs.getLong("active_started_at_millis", -1L)
+            val instance = runningInstance
+            return mapOf(
+                "isRunning" to (instance != null || activeId > 0),
+                "activeAlarmId" to if (activeId > 0) activeId else null,
+                "activeLabel" to label,
+                "wakeLockHeld" to (instance?.isWakeLockHeld() ?: false),
+                "startedAtMillis" to if (startedAt > 0L) startedAt else null
+            )
+        }
 
         fun canUseFullScreenIntent(context: Context): Boolean {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -61,6 +83,14 @@ class AlarmForegroundService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var vibrator: Vibrator? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val watchdogStopRunnable = Runnable {
+        stopRinging()
+        clearActiveState()
+        stopSelf()
+    }
+
+    fun isWakeLockHeld(): Boolean = wakeLock?.isHeld == true
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -84,23 +114,39 @@ class AlarmForegroundService : Service() {
         val vibrationPattern = intent?.getStringExtra(AlarmScheduler.EXTRA_VIBRATION_PATTERN)
             ?: "STANDARD"
 
+        runningInstance = this
         val fullScreenAllowed = canUseFullScreenIntent(applicationContext)
         persistActiveState(alarmId, label, fullScreenAllowed)
 
         ensureNotificationChannel()
         acquireWakeLock()
-        startForeground(
-            NOTIFICATION_ID,
-            buildAlarmNotification(alarmId, label, fullScreenAllowed)
-        )
+        val notification = buildAlarmNotification(alarmId, label, fullScreenAllowed)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
         startVibration(vibrationPattern)
+
+        // Bounded safety watchdog ensures WakeLock/service never runs indefinitely
+        mainHandler.removeCallbacks(watchdogStopRunnable)
+        mainHandler.postDelayed(watchdogStopRunnable, WAKELOCK_TIMEOUT_MS)
 
         return START_STICKY
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(watchdogStopRunnable)
         stopRinging()
         clearActiveState()
+        if (runningInstance === this) {
+            runningInstance = null
+        }
         super.onDestroy()
     }
 
@@ -216,7 +262,9 @@ class AlarmForegroundService : Service() {
             wakeLock = pm.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,
                 "wakequest:AlarmWakeLock"
-            )
+            ).apply {
+                setReferenceCounted(false)
+            }
         }
         if (wakeLock?.isHeld == false) {
             wakeLock?.acquire(WAKELOCK_TIMEOUT_MS)
