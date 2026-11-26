@@ -1,4 +1,5 @@
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/core/models/alarm_targets.dart';
 
 class AlarmCountdown {
   const AlarmCountdown({
@@ -79,6 +80,8 @@ class Alarm {
     this.wakeupCheckDelayMin = 0,
     this.quickAlarm = false,
     this.challenges = const <AlarmChallengeConfig>[],
+    this.qrTargets = const <QrTargetConfig>[],
+    this.photoTargets = const <PhotoTargetConfig>[],
     required this.createdAt,
     required this.updatedAt,
   });
@@ -103,6 +106,8 @@ class Alarm {
   final int wakeupCheckDelayMin;
   final bool quickAlarm;
   final List<AlarmChallengeConfig> challenges;
+  final List<QrTargetConfig> qrTargets;
+  final List<PhotoTargetConfig> photoTargets;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -269,6 +274,8 @@ class Alarm {
     int? wakeupCheckDelayMin,
     bool? quickAlarm,
     List<AlarmChallengeConfig>? challenges,
+    List<QrTargetConfig>? qrTargets,
+    List<PhotoTargetConfig>? photoTargets,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -291,6 +298,8 @@ class Alarm {
       wakeupCheckDelayMin: wakeupCheckDelayMin ?? this.wakeupCheckDelayMin,
       quickAlarm: quickAlarm ?? this.quickAlarm,
       challenges: challenges ?? this.challenges,
+      qrTargets: qrTargets ?? this.qrTargets,
+      photoTargets: photoTargets ?? this.photoTargets,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

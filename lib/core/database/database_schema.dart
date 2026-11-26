@@ -54,11 +54,11 @@ class DbSchemaV1 {
       sound_uri TEXT,
       vibration_pattern TEXT NOT NULL DEFAULT 'STANDARD',
       gentle_wake_enabled INTEGER NOT NULL DEFAULT 1,
-      volume_start INTEGER NOT NULL DEFAULT 20,
-      volume_max INTEGER NOT NULL DEFAULT 80,
-      snooze_duration_min INTEGER NOT NULL DEFAULT 5,
-      snooze_max INTEGER NOT NULL DEFAULT 3,
-      wakeup_check_delay_min INTEGER NOT NULL DEFAULT 0,
+      volume_start INTEGER NOT NULL DEFAULT 20 CHECK(volume_start >= 0 AND volume_start <= 100),
+      volume_max INTEGER NOT NULL DEFAULT 80 CHECK(volume_max >= 0 AND volume_max <= 100),
+      snooze_duration_min INTEGER NOT NULL DEFAULT 5 CHECK(snooze_duration_min >= 1),
+      snooze_max INTEGER NOT NULL DEFAULT 3 CHECK(snooze_max >= 0),
+      wakeup_check_delay_min INTEGER NOT NULL DEFAULT 0 CHECK(wakeup_check_delay_min >= 0),
       quick_alarm INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -80,10 +80,11 @@ class DbSchemaV1 {
       alarm_id INTEGER NOT NULL,
       challenge_id INTEGER NOT NULL,
       difficulty TEXT NOT NULL DEFAULT 'MEDIUM',
-      sequence_order INTEGER NOT NULL DEFAULT 1,
+      sequence_order INTEGER NOT NULL DEFAULT 1 CHECK(sequence_order >= 1),
       is_required INTEGER NOT NULL DEFAULT 1,
       config_json TEXT NOT NULL DEFAULT '{}',
       created_at TEXT NOT NULL,
+      UNIQUE(alarm_id, sequence_order),
       FOREIGN KEY (alarm_id) REFERENCES ${DbTables.alarms}(id) ON DELETE CASCADE,
       FOREIGN KEY (challenge_id) REFERENCES ${DbTables.challenges}(id) ON DELETE RESTRICT
     )
@@ -103,7 +104,7 @@ class DbSchemaV1 {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       alarm_id INTEGER NOT NULL,
       target_label TEXT NOT NULL,
-      confidence_threshold REAL NOT NULL DEFAULT 0.65,
+      confidence_threshold REAL NOT NULL DEFAULT 0.65 CHECK(confidence_threshold >= 0.0 AND confidence_threshold <= 1.0),
       model_key TEXT NOT NULL DEFAULT 'mlkit_default',
       created_at TEXT NOT NULL,
       FOREIGN KEY (alarm_id) REFERENCES ${DbTables.alarms}(id) ON DELETE CASCADE

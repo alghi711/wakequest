@@ -109,5 +109,64 @@ void main() {
         throwsA(isA<DatabaseException>()),
       );
     });
+
+    test('cascades qr_targets and photo_targets and enforces unique sequence_order',
+        () async {
+      final now = DateTime.now().toIso8601String();
+      final alarmId = await db.insert(DbTables.alarms, {
+        'label': 'Relasi Lengkap',
+        'hour': 6,
+        'minute': 0,
+        'created_at': now,
+        'updated_at': now,
+      });
+
+      await db.insert(DbTables.qrTargets, {
+        'alarm_id': alarmId,
+        'qr_value': 'WAKEQUEST-BATHROOM-01',
+        'label': 'QR Kamar Mandi',
+        'created_at': now,
+      });
+
+      await db.insert(DbTables.photoTargets, {
+        'alarm_id': alarmId,
+        'target_label': 'Toothbrush',
+        'confidence_threshold': 0.7,
+        'model_key': 'mlkit_default',
+        'created_at': now,
+      });
+
+      final mathId = (await db.query(
+        DbTables.challenges,
+        where: 'code = ?',
+        whereArgs: ['MATH'],
+      ))
+          .first['id'] as int;
+
+      await db.insert(DbTables.alarmChallenges, {
+        'alarm_id': alarmId,
+        'challenge_id': mathId,
+        'difficulty': 'EASY',
+        'sequence_order': 1,
+        'created_at': now,
+      });
+
+      // Duplicate sequence_order for the same alarm must fail UNIQUE constraint
+      await expectLater(
+        () => db.insert(DbTables.alarmChallenges, {
+          'alarm_id': alarmId,
+          'challenge_id': mathId,
+          'difficulty': 'HARD',
+          'sequence_order': 1,
+          'created_at': now,
+        }),
+        throwsA(isA<DatabaseException>()),
+      );
+
+      // Deleting parent alarm cascades qr_targets and photo_targets
+      await db.delete(DbTables.alarms, where: 'id = ?', whereArgs: [alarmId]);
+      expect(await db.query(DbTables.qrTargets), isEmpty);
+      expect(await db.query(DbTables.photoTargets), isEmpty);
+    });
   });
 }
