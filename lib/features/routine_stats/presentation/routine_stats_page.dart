@@ -4,6 +4,7 @@ import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/features/routine_stats/models/routine_stats_models.dart';
 import 'package:wakequest/features/routine_stats/presentation/widgets/routine_checklist_widget.dart';
 import 'package:wakequest/features/routine_stats/presentation/widgets/routine_item_form_sheet.dart';
+import 'package:wakequest/features/routine_stats/presentation/widgets/wake_up_history_panel.dart';
 
 /// Neo-Brutalist Pop hub page for Morning Routine checklist & Alarm Statistics
 /// running 100% locally on mock/local data.
@@ -255,18 +256,9 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
           ],
         ),
         const SizedBox(height: 16),
-        BrutalFolderCard(
-          tabColor: WakeQuestColors.popPurple,
-          tabLabel: 'RIWAYAT BANGUN (${_rangeFilter.label.toUpperCase()})',
-          child: Column(
-            children: [
-              for (var i = 0; i < _history.length; i++) ...[
-                _HistoryRow(entry: _history[i]),
-                if (i < _history.length - 1)
-                  const Divider(height: 18, color: WakeQuestColors.ink),
-              ],
-            ],
-          ),
+        WakeUpHistoryPanel(
+          entries: _history,
+          rangeLabel: _rangeFilter.label.toUpperCase(),
         ),
       ],
     );
@@ -320,60 +312,6 @@ class _StatKpiCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.entry});
-
-  final WakeUpHistoryEntry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        BrutalIconSquare(
-          icon: entry.emergencyStopped
-              ? Icons.emergency_rounded
-              : Icons.wb_sunny_rounded,
-          color: entry.emergencyStopped
-              ? WakeQuestColors.popPink
-              : WakeQuestColors.popLime,
-          size: 38,
-          iconSize: 18,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${entry.dateLabel} · ${entry.alarmLabel}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13.5,
-                  color: WakeQuestColors.ink,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                entry.emergencyStopped
-                    ? 'Hentikan Darurat · Snooze ${entry.snoozeCount}×'
-                    : 'Tantangan ${entry.challengesCompleted}/${entry.challengesTotal} · Snooze ${entry.snoozeCount}× · Rutinitas ${entry.routineCompletionPercent}%',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: WakeQuestColors.inkMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-        BrutalTag(
-          label: entry.formattedWakeTime,
-          color: WakeQuestColors.popYellow,
-        ),
-      ],
     );
   }
 }
