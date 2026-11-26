@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/core/services/challenges/memory_challenge_engine.dart';
 
 class MemoryTileSpec {
   const MemoryTileSpec({
@@ -86,14 +87,10 @@ class MemoryChallengePanel extends StatefulWidget {
     ChallengeDifficulty difficulty, {
     Random? random,
   }) {
-    final rng = random ?? Random();
-    final tileCount = difficulty == ChallengeDifficulty.hard ? 6 : 4;
-    final length = switch (difficulty) {
-      ChallengeDifficulty.easy => 3,
-      ChallengeDifficulty.medium => 4,
-      ChallengeDifficulty.hard => 5,
-    };
-    return List<int>.generate(length, (_) => 1 + rng.nextInt(tileCount));
+    return MemoryChallengeEngine.generatePuzzle(
+      difficulty,
+      random: random,
+    ).sequence;
   }
 
   @override
