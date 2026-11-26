@@ -17,6 +17,8 @@ import 'package:wakequest/core/services/quick_alarm_scheduler_service.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_form_page.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_list_page.dart';
 import 'package:wakequest/features/alarms/presentation/quick_alarm_page.dart';
+import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
+import 'package:wakequest/features/challenges/presentation/challenge_runner_page.dart';
 import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
 import 'package:wakequest/features/ringing/presentation/alarm_ring_page.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/alarm_completion_summary_sheet.dart';
@@ -222,6 +224,33 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
     );
 
     if (result == null || !context.mounted) return;
+    if (result.action == AlarmRingAction.startChallenge) {
+      final challengeResult = await Navigator.of(context).push<ChallengeRunResult>(
+        MaterialPageRoute(
+          builder: (_) => ChallengeRunnerPage(
+            session: ChallengeRunSession.fromAlarm(result.session.alarm),
+          ),
+        ),
+      );
+      if (challengeResult == null || !context.mounted) return;
+      await AlarmCompletionSummarySheet.show(
+        context,
+        summary: AlarmCompletionSummary(
+          alarmLabel: result.session.alarm.displayLabel,
+          dismissedAt: challengeResult.completedAt,
+          action: challengeResult.emergencyStopped
+              ? AlarmRingAction.emergencyStopped
+              : AlarmRingAction.startChallenge,
+          snoozeCount: result.session.snoozeUsed,
+          challengesCompleted: challengeResult.completedCount,
+          totalChallenges: challengeResult.totalCount,
+          challengeAttempts: challengeResult.totalAttempts,
+          wakeUpCheckDelayMin: result.session.alarm.wakeupCheckDelayMin,
+        ),
+      );
+      return;
+    }
+
     await AlarmCompletionSummarySheet.show(
       context,
       summary: AlarmCompletionSummary.fromRingResult(result),
