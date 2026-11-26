@@ -10,6 +10,9 @@ class DbTables {
   static const String alarmLogs = 'alarm_logs';
   static const String routineLogs = 'routine_logs';
   static const String challengeAttempts = 'challenge_attempts';
+  static const String challengeCombinationRuns = 'challenge_combination_runs';
+  static const String challengeCombinationPresets =
+      'challenge_combination_presets';
 
   static const List<String> all = [
     appSettings,
@@ -23,6 +26,8 @@ class DbTables {
     alarmLogs,
     routineLogs,
     challengeAttempts,
+    challengeCombinationRuns,
+    challengeCombinationPresets,
   ];
 }
 

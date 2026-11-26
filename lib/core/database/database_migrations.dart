@@ -4,13 +4,14 @@ import 'package:wakequest/core/database/database_schema.dart';
 typedef MigrationStep = Future<void> Function(Transaction txn);
 
 class DatabaseMigrations {
-  static const int currentVersion = 4;
+  static const int currentVersion = 5;
 
   static final Map<int, MigrationStep> _migrations = <int, MigrationStep>{
     1: _migrateToV1,
     2: _migrateToV2,
     3: _migrateToV3,
     4: _migrateToV4,
+    5: _migrateToV5,
   };
 
   static Future<void> onConfigure(Database db) async {
@@ -123,5 +124,80 @@ class DatabaseMigrations {
     await txn.execute(
       'CREATE INDEX IF NOT EXISTS idx_challenge_attempts_challenge_success ON ${DbTables.challengeAttempts}(challenge_id, success)',
     );
+  }
+
+  static Future<void> _migrateToV5(Transaction txn) async {
+    await txn.execute('''
+      CREATE TABLE IF NOT EXISTS ${DbTables.challengeCombinationRuns} (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        alarm_id INTEGER,
+        alarm_log_id INTEGER,
+        total_steps INTEGER NOT NULL DEFAULT 0 CHECK(total_steps >= 0),
+        current_step_index INTEGER NOT NULL DEFAULT 0 CHECK(current_step_index >= 0),
+        completed_steps_json TEXT NOT NULL DEFAULT '[]',
+        skipped_steps_json TEXT NOT NULL DEFAULT '[]',
+        attempts_by_step_json TEXT NOT NULL DEFAULT '{}',
+        status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
+        started_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        completed_at TEXT,
+        FOREIGN KEY (alarm_id) REFERENCES ${DbTables.alarms}(id) ON DELETE SET NULL,
+        FOREIGN KEY (alarm_log_id) REFERENCES ${DbTables.alarmLogs}(id) ON DELETE CASCADE
+      )
+    ''');
+
+    await txn.execute('''
+      CREATE TABLE IF NOT EXISTS ${DbTables.challengeCombinationPresets} (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        description TEXT NOT NULL DEFAULT '',
+        items_json TEXT NOT NULL DEFAULT '[]',
+        is_builtin INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_combination_runs_alarm_status ON ${DbTables.challengeCombinationRuns}(alarm_id, status)',
+    );
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_combination_runs_log ON ${DbTables.challengeCombinationRuns}(alarm_log_id)',
+    );
+
+    final isoNow = DateTime.now().toIso8601String();
+    final builtinPresets = <Map<String, Object?>>[
+      {
+        'name': 'Pagi Ringan',
+        'description': 'Math Mudah lalu Ketik Cepat untuk bangun santai.',
+        'items_json':
+            '[{"code":"MATH","difficulty":"EASY","isRequired":true},{"code":"TYPING","difficulty":"EASY","isRequired":true}]',
+        'is_builtin': 1,
+        'created_at': isoNow,
+      },
+      {
+        'name': 'Anti Ngantuk',
+        'description': 'Kombinasi Math Sedang + Memory Sedang agar otak aktif.',
+        'items_json':
+            '[{"code":"MATH","difficulty":"MEDIUM","isRequired":true},{"code":"MEMORY","difficulty":"MEDIUM","isRequired":true}]',
+        'is_builtin': 1,
+        'created_at': isoNow,
+      },
+      {
+        'name': 'Mode Fokus Ekstra',
+        'description': 'Tiga langkah: Math Sulit, Memory Sedang, dan Puzzle Sedang.',
+        'items_json':
+            '[{"code":"MATH","difficulty":"HARD","isRequired":true},{"code":"MEMORY","difficulty":"MEDIUM","isRequired":true},{"code":"PUZZLE","difficulty":"MEDIUM","isRequired":false}]',
+        'is_builtin': 1,
+        'created_at': isoNow,
+      },
+    ];
+
+    for (final preset in builtinPresets) {
+      await txn.insert(
+        DbTables.challengeCombinationPresets,
+        preset,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
   }
 }
