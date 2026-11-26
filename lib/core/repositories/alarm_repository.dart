@@ -31,6 +31,7 @@ abstract class AlarmRepository extends ChangeNotifier {
   Alarm? duplicateAlarm(int id);
   void updateAlarm(Alarm alarm);
   void deleteAlarm(int id);
+  void restoreAlarm(Alarm alarm);
 }
 
 class MockAlarmRepository extends AlarmRepository {
@@ -119,6 +120,16 @@ class MockAlarmRepository extends AlarmRepository {
     if (_alarms.length != before) {
       notifyListeners();
     }
+  }
+
+  @override
+  void restoreAlarm(Alarm alarm) {
+    if (_alarms.any((a) => a.id == alarm.id)) return;
+    _alarms.add(alarm);
+    if (alarm.id >= _nextId) {
+      _nextId = alarm.id + 1;
+    }
+    notifyListeners();
   }
 
   static List<Alarm> _defaultSeedAlarms() {

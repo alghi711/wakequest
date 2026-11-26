@@ -68,23 +68,56 @@ class _AlarmListPageState extends State<AlarmListPage> {
     }
   }
 
-  Future<void> _confirmDelete(Alarm alarm) async {
+  Future<bool> _showDeleteConfirmDialog(Alarm alarm) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: WakeQuestColors.surfaceDark,
-        title: const Text('Hapus alarm?'),
-        content: Text(
-          'Alarm "${alarm.displayLabel}" pukul ${alarm.formattedTime} akan dihapus dari daftar.',
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: WakeQuestColors.borderDark),
+        ),
+        title: const Row(
+          children: [
+            Icon(
+              Icons.delete_outline_rounded,
+              color: WakeQuestColors.emergencyRed,
+            ),
+            SizedBox(width: 10),
+            Text('Hapus alarm?'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Alarm "${alarm.displayLabel}" pukul ${alarm.formattedTime} (${alarm.daysSummary}) akan dihapus dari daftar.',
+              style: const TextStyle(height: 1.4),
+            ),
+            if (alarm.challenges.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Termasuk ${alarm.challenges.length} konfigurasi tantangan yang terpasang pada alarm ini.',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: WakeQuestColors.textSecondaryDark,
+                ),
+              ),
+            ],
+          ],
         ),
         actions: [
           TextButton(
+            key: const Key('cancel-delete-alarm-button'),
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Batal'),
           ),
           FilledButton(
+            key: const Key('confirm-delete-alarm-button'),
             style: FilledButton.styleFrom(
               backgroundColor: WakeQuestColors.emergencyRed,
+              foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Hapus'),
@@ -92,15 +125,35 @@ class _AlarmListPageState extends State<AlarmListPage> {
         ],
       ),
     );
+    return confirmed == true;
+  }
 
-    if (confirmed == true && mounted) {
-      widget.repository.deleteAlarm(alarm.id);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Alarm "${alarm.displayLabel}" dihapus'),
-          behavior: SnackBarBehavior.floating,
+  void _deleteAlarmWithUndo(Alarm alarm) {
+    widget.repository.deleteAlarm(alarm.id);
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Alarm "${alarm.displayLabel}" (${alarm.formattedTime}) dihapus',
         ),
-      );
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+        action: SnackBarAction(
+          label: 'Urungkan',
+          onPressed: () {
+            widget.repository.restoreAlarm(alarm);
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(Alarm alarm) async {
+    final confirmed = await _showDeleteConfirmDialog(alarm);
+    if (confirmed && mounted) {
+      _deleteAlarmWithUndo(alarm);
     }
   }
 
@@ -293,34 +346,71 @@ class _AlarmListPageState extends State<AlarmListPage> {
                         separatorBuilder: (_, _) => const SizedBox(height: 12),
                         itemBuilder: (context, index) {
                           final alarm = filteredAlarms[index];
-                          return AlarmCard(
-                            key: Key('alarm-card-${alarm.id}'),
-                            alarm: alarm,
-                            now: _now,
-                            onToggle: (value) =>
-                                _handleToggleAlarm(alarm, value),
-                            onTap: () {
-                              if (widget.onEditAlarm != null) {
-                                widget.onEditAlarm!(alarm);
-                              } else {
-                                _showNotWiredHint('Edit Alarm');
-                              }
-                            },
-                            onDuplicate: () {
-                              final copy =
-                                  widget.repository.duplicateAlarm(alarm.id);
-                              if (copy != null && mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Alarm diduplikat menjadi "${copy.displayLabel}"',
-                                    ),
-                                    behavior: SnackBarBehavior.floating,
+                          return Dismissible(
+                            key: Key('alarm-dismissible-${alarm.id}'),
+                            direction: DismissDirection.endToStart,
+                            confirmDismiss: (_) =>
+                                _showDeleteConfirmDialog(alarm),
+                            onDismissed: (_) => _deleteAlarmWithUndo(alarm),
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 24),
+                              decoration: BoxDecoration(
+                                color: WakeQuestColors.emergencyRed
+                                    .withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: WakeQuestColors.emergencyRed
+                                      .withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.delete_outline_rounded,
+                                    color: WakeQuestColors.emergencyRed,
                                   ),
-                                );
-                              }
-                            },
-                            onDelete: () => _confirmDelete(alarm),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Hapus',
+                                    style: TextStyle(
+                                      color: WakeQuestColors.emergencyRed,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            child: AlarmCard(
+                              key: Key('alarm-card-${alarm.id}'),
+                              alarm: alarm,
+                              now: _now,
+                              onToggle: (value) =>
+                                  _handleToggleAlarm(alarm, value),
+                              onTap: () {
+                                if (widget.onEditAlarm != null) {
+                                  widget.onEditAlarm!(alarm);
+                                } else {
+                                  _showNotWiredHint('Edit Alarm');
+                                }
+                              },
+                              onDuplicate: () {
+                                final copy =
+                                    widget.repository.duplicateAlarm(alarm.id);
+                                if (copy != null && mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Alarm diduplikat menjadi "${copy.displayLabel}"',
+                                      ),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              },
+                              onDelete: () => _confirmDelete(alarm),
+                            ),
                           );
                         },
                       ),

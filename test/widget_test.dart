@@ -51,4 +51,39 @@ void main() {
     expect(find.text('Belum ada alarm tersimpan'), findsOneWidget);
     expect(find.text('Buat Alarm Pertama'), findsOneWidget);
   });
+
+  testWidgets('AlarmListPage confirms deletion and supports undo restore',
+      (WidgetTester tester) async {
+    final repository = MockAlarmRepository();
+    await tester.pumpWidget(WakeQuestApp(alarmRepository: repository));
+
+    // Open menu on alarm 1 and cancel deletion
+    await tester.tap(find.byKey(const Key('alarm-menu-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus alarm'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hapus alarm?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('cancel-delete-alarm-button')));
+    await tester.pumpAndSettle();
+    expect(repository.getById(1), isNotNull);
+
+    // Confirm deletion
+    await tester.tap(find.byKey(const Key('alarm-menu-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus alarm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete-alarm-button')));
+    await tester.pumpAndSettle();
+
+    expect(repository.getById(1), isNull);
+    expect(find.byKey(const Key('alarm-card-1')), findsNothing);
+
+    // Undo deletion restores alarm
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+
+    expect(repository.getById(1), isNotNull);
+    expect(find.byKey(const Key('alarm-card-1')), findsOneWidget);
+  });
 }
