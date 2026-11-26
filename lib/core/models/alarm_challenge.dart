@@ -65,6 +65,14 @@ enum ChallengeType {
   final String description;
   final IconData icon;
   final bool supportsDifficulty;
+
+  static ChallengeType fromCode(String code) {
+    final normalized = code.trim().toUpperCase();
+    for (final value in ChallengeType.values) {
+      if (value.code == normalized) return value;
+    }
+    return ChallengeType.math;
+  }
 }
 
 enum ChallengeDifficulty {
@@ -79,6 +87,14 @@ enum ChallengeDifficulty {
 
   final String code;
   final String label;
+
+  static ChallengeDifficulty fromCode(String code) {
+    final normalized = code.trim().toUpperCase();
+    for (final value in ChallengeDifficulty.values) {
+      if (value.code == normalized) return value;
+    }
+    return ChallengeDifficulty.medium;
+  }
 }
 
 class AlarmChallengeConfig {
