@@ -1,9 +1,38 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:wakequest/core/database/database_schema.dart';
 import 'package:wakequest/core/database/wakequest_database.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/core/repositories/sqlite_alarm_repository.dart';
+import 'package:wakequest/core/services/alarm_scheduler_port.dart';
+
+class _RecordingScheduler implements AlarmSchedulerPort {
+  final List<int> scheduledIds = <int>[];
+  final List<int> cancelledIds = <int>[];
+
+  @override
+  Future<ScheduleResult> scheduleAlarm(Alarm alarm) async {
+    scheduledIds.add(alarm.id);
+    return ScheduleResult(
+      scheduled: true,
+      exact: true,
+      triggerAt: alarm.nextTriggerDateTime(),
+    );
+  }
+
+  @override
+  Future<void> cancelAlarm(int alarmId) async {
+    cancelledIds.add(alarmId);
+  }
+
+  @override
+  Future<void> rescheduleAll(List<Alarm> enabledAlarms) async {
+    for (final alarm in enabledAlarms) {
+      scheduledIds.add(alarm.id);
+    }
+  }
+}
 
 void main() {
   setUpAll(() {
@@ -126,6 +155,74 @@ void main() {
       expect(restored.length, 1);
       expect(restored.first.id, created.id);
       expect(restored.first.label, 'Sementara');
+    });
+
+    test(
+        'toggle & delete coordinate with AlarmSchedulerPort and preserve alarm_logs',
+        () async {
+      final scheduler = _RecordingScheduler();
+      final wiredRepo = SqliteAlarmRepository(
+        database: wakeDb,
+        scheduler: scheduler,
+      );
+      await wiredRepo.initialize();
+
+      final now = DateTime(2026, 11, 26, 6, 0);
+      final created = await wiredRepo.createAlarmAsync(
+        Alarm(
+          id: 0,
+          label: 'Alarm Penting',
+          hour: 6,
+          minute: 30,
+          enabled: true,
+          challenges: const [
+            AlarmChallengeConfig(
+              id: 0,
+              type: ChallengeType.math,
+              difficulty: ChallengeDifficulty.medium,
+              sequenceOrder: 1,
+            ),
+          ],
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      expect(scheduler.scheduledIds, [created.id]);
+
+      // Insert an alarm_log linked to this alarm to verify ON DELETE SET NULL
+      final db = await wakeDb.open();
+      await db.insert(DbTables.alarmLogs, {
+        'alarm_id': created.id,
+        'scheduled_at': now.toIso8601String(),
+        'final_status': 'DISMISSED',
+        'created_at': now.toIso8601String(),
+      });
+
+      // Toggle OFF -> cancels schedule
+      final toggledOff = await wiredRepo.toggleAlarmAsync(created.id, false);
+      expect(toggledOff?.enabled, isFalse);
+      expect(scheduler.cancelledIds, [created.id]);
+
+      // Toggle ON -> schedules again
+      final toggledOn = await wiredRepo.toggleAlarmAsync(created.id, true);
+      expect(toggledOn?.enabled, isTrue);
+      expect(scheduler.scheduledIds, [created.id, created.id]);
+
+      // Toggle missing ID returns null
+      expect(await wiredRepo.toggleAlarmAsync(9999, true), isNull);
+
+      // Delete removes alarm + challenges, cancels schedule, keeps log with NULL alarm_id
+      expect(await wiredRepo.deleteAlarmAsync(created.id), isTrue);
+      expect(await wiredRepo.deleteAlarmAsync(created.id), isFalse);
+      expect(scheduler.cancelledIds, [created.id, created.id]);
+
+      final logs = await db.query(DbTables.alarmLogs);
+      expect(logs.length, 1);
+      expect(logs.first['alarm_id'], isNull);
+
+      final orphanChallenges = await db.query(DbTables.alarmChallenges);
+      expect(orphanChallenges, isEmpty);
     });
   });
 }

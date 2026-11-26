@@ -7,12 +7,17 @@ import 'package:wakequest/core/database/wakequest_database.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
+import 'package:wakequest/core/services/alarm_scheduler_port.dart';
 import 'package:wakequest/core/services/next_alarm_calculator.dart';
 
 class SqliteAlarmRepository extends AlarmRepository {
-  SqliteAlarmRepository({required this.database});
+  SqliteAlarmRepository({
+    required this.database,
+    this.scheduler = const NoopAlarmScheduler(),
+  });
 
   final WakeQuestDatabase database;
+  final AlarmSchedulerPort scheduler;
   final List<Alarm> _cache = <Alarm>[];
   bool _initialized = false;
   Future<void> _writeQueue = Future<void>.value();
@@ -230,6 +235,11 @@ class SqliteAlarmRepository extends AlarmRepository {
 
       final saved = alarm.copyWith(id: newId, createdAt: now, updatedAt: now);
       _upsertCache(saved);
+      if (saved.enabled) {
+        await scheduler.scheduleAlarm(saved);
+      } else {
+        await scheduler.cancelAlarm(saved.id);
+      }
       notifyListeners();
       return saved;
     });
@@ -252,16 +262,21 @@ class SqliteAlarmRepository extends AlarmRepository {
       });
 
       _upsertCache(updated);
+      if (updated.enabled) {
+        await scheduler.scheduleAlarm(updated);
+      } else {
+        await scheduler.cancelAlarm(updated.id);
+      }
       notifyListeners();
       return updated;
     });
   }
 
-  Future<void> toggleAlarmAsync(int id, bool enabled) {
+  Future<Alarm?> toggleAlarmAsync(int id, bool enabled) {
     return _enqueue(() async {
       final db = await database.open();
       final now = DateTime.now();
-      await db.update(
+      final affected = await db.update(
         DbTables.alarms,
         {
           'enabled': enabled ? 1 : 0,
@@ -270,24 +285,49 @@ class SqliteAlarmRepository extends AlarmRepository {
         where: 'id = ?',
         whereArgs: [id],
       );
+      if (affected == 0) return null;
+
+      Alarm? updated;
       final idx = _cache.indexWhere((a) => a.id == id);
       if (idx != -1) {
-        _cache[idx] = _cache[idx].copyWith(enabled: enabled, updatedAt: now);
-        notifyListeners();
+        updated = _cache[idx].copyWith(enabled: enabled, updatedAt: now);
+        _cache[idx] = updated;
+      } else {
+        await fetchAllAlarms();
+        updated = getById(id);
       }
+
+      if (updated != null) {
+        if (enabled) {
+          await scheduler.scheduleAlarm(updated);
+        } else {
+          await scheduler.cancelAlarm(id);
+        }
+      }
+      notifyListeners();
+      return updated;
     });
   }
 
-  Future<void> deleteAlarmAsync(int id) {
+  Future<bool> deleteAlarmAsync(int id) {
     return _enqueue(() async {
       final db = await database.open();
-      await db.delete(
-        DbTables.alarms,
-        where: 'id = ?',
-        whereArgs: [id],
-      );
+      final deletedRows = await db.transaction((txn) async {
+        return txn.delete(
+          DbTables.alarms,
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      });
+
+      if (deletedRows == 0) {
+        return false;
+      }
+
       _cache.removeWhere((a) => a.id == id);
+      await scheduler.cancelAlarm(id);
       notifyListeners();
+      return true;
     });
   }
 
@@ -304,6 +344,9 @@ class SqliteAlarmRepository extends AlarmRepository {
         await _replaceAlarmChallenges(txn, alarm.id, alarm.challenges, now);
       });
       _upsertCache(alarm);
+      if (alarm.enabled) {
+        await scheduler.scheduleAlarm(alarm);
+      }
       notifyListeners();
     });
   }
