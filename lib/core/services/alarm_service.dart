@@ -1,6 +1,7 @@
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/core/repositories/sqlite_alarm_repository.dart';
+import 'package:wakequest/core/services/alarm_media_validator.dart';
 import 'package:wakequest/core/services/alarm_scheduler_port.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/alarm_list_summary_strip.dart';
 
@@ -55,12 +56,14 @@ class AlarmService {
   const AlarmService({
     required this.repository,
     required this.scheduler,
+    this.mediaValidator = const AlarmMediaValidator(),
   });
 
   static const int maxLabelLength = 60;
 
   final SqliteAlarmRepository repository;
   final AlarmSchedulerPort scheduler;
+  final AlarmMediaValidator mediaValidator;
 
   List<String> validate(Alarm alarm) {
     final errors = <String>[];
@@ -138,15 +141,21 @@ class AlarmService {
       throw AlarmValidationException(errors);
     }
 
-    final warnings = <String>[];
-    if (alarm.soundSource == 'FILE' &&
-        (alarm.soundUri == null || alarm.soundUri!.trim().isEmpty)) {
-      warnings.add(
-        'Audio kustom tidak ditemukan; beralih otomatis ke Sunrise Chime.',
-      );
-    }
+    final media = await mediaValidator.validateAndResolve(
+      soundSource: alarm.soundSource,
+      soundUri: alarm.soundUri,
+      vibrationPattern: alarm.vibrationPattern,
+    );
 
-    final normalized = normalize(alarm);
+    final warnings = <String>[...media.warnings];
+
+    final normalized = normalize(
+      alarm.copyWith(
+        soundSource: media.soundSource,
+        soundUri: media.soundUri,
+        vibrationPattern: media.vibrationPattern,
+      ),
+    );
     final saved = await repository.saveAlarmAsync(normalized);
 
     final scheduleResult = saved.enabled
