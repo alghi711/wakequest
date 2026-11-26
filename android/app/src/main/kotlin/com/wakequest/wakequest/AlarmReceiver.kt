@@ -3,13 +3,27 @@ package com.wakequest.wakequest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
+import androidx.core.content.ContextCompat
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != AlarmScheduler.ACTION_ALARM_TRIGGER) return
-        val alarmId = intent.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1)
-        val label = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_LABEL).orEmpty()
-        Log.i("WakeQuestAlarm", "Alarm triggered id=$alarmId label=$label")
+        when (intent.action) {
+            AlarmScheduler.ACTION_ALARM_TRIGGER -> {
+                val serviceIntent = Intent(context, AlarmForegroundService::class.java).apply {
+                    action = AlarmScheduler.ACTION_ALARM_TRIGGER
+                    putExtras(intent)
+                }
+                ContextCompat.startForegroundService(context, serviceIntent)
+            }
+
+            AlarmScheduler.ACTION_EMERGENCY_STOP,
+            AlarmScheduler.ACTION_STOP_ALARM -> {
+                val stopIntent = Intent(context, AlarmForegroundService::class.java).apply {
+                    action = intent.action
+                    putExtras(intent)
+                }
+                context.stopService(stopIntent)
+            }
+        }
     }
 }

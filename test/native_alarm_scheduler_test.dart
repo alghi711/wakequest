@@ -39,6 +39,9 @@ void main() {
         if (call.method == 'cancelAlarm') {
           return true;
         }
+        if (call.method == 'stopActiveAlarm') {
+          return true;
+        }
         if (call.method == 'canScheduleExactAlarms') {
           return mockExactAllowed;
         }
@@ -127,6 +130,43 @@ void main() {
       );
       expect(disabledResult.scheduled, isFalse);
       expect(calls.last.method, 'cancelAlarm');
+    });
+
+    test('passes full alarm audio/vibration/repeat payload and supports emergency stop',
+        () async {
+      final ref = DateTime(2026, 11, 26, 6, 0);
+      final scheduler = NativeAlarmScheduler(nowProvider: () => ref);
+
+      await scheduler.scheduleAlarm(
+        Alarm(
+          id: 11,
+          label: 'Olahraga',
+          hour: 6,
+          minute: 30,
+          daysOfWeek: const [1, 3, 5],
+          repeatEnabled: true,
+          enabled: true,
+          soundSource: 'BUNDLED',
+          soundUri: 'classic_bell',
+          vibrationPattern: 'STRONG',
+          gentleWakeEnabled: true,
+          volumeStart: 15,
+          volumeMax: 85,
+          createdAt: ref,
+          updatedAt: ref,
+        ),
+      );
+
+      final args = calls.last.arguments as Map;
+      expect(args['soundUri'], 'classic_bell');
+      expect(args['vibrationPattern'], 'STRONG');
+      expect(args['daysOfWeek'], [1, 3, 5]);
+      expect(args['volumeMax'], 85);
+
+      final stopped = await scheduler.stopActiveAlarm(11, emergency: true);
+      expect(stopped, isTrue);
+      expect(calls.last.method, 'stopActiveAlarm');
+      expect((calls.last.arguments as Map)['emergency'], isTrue);
     });
   });
 }

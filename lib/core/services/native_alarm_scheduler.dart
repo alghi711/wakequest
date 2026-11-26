@@ -68,6 +68,17 @@ class NativeAlarmScheduler implements AlarmSchedulerPort {
           'alarmId': alarm.id,
           'triggerAtMillis': trigger.millisecondsSinceEpoch,
           'label': alarm.displayLabel,
+          'soundSource': alarm.soundSource,
+          'soundUri': alarm.soundUri ?? 'sunrise_chime',
+          'vibrationPattern': alarm.vibrationPattern,
+          'gentleWakeEnabled': alarm.gentleWakeEnabled,
+          'volumeStart': alarm.volumeStart,
+          'volumeMax': alarm.volumeMax,
+          'quickAlarm': alarm.quickAlarm,
+          'repeatEnabled': alarm.repeatEnabled,
+          'hour': alarm.hour,
+          'minute': alarm.minute,
+          'daysOfWeek': alarm.daysOfWeek,
         },
       );
       return ScheduleResult(
@@ -105,6 +116,24 @@ class NativeAlarmScheduler implements AlarmSchedulerPort {
       // Safe no-op on platforms without Android AlarmManager channel.
     } on PlatformException {
       // Ignored to avoid crashing UI flows if system cancels fail.
+    }
+  }
+
+  Future<bool> stopActiveAlarm(int alarmId, {bool emergency = false}) async {
+    if (kIsWeb) return true;
+    try {
+      final stopped = await _channel.invokeMethod<bool>(
+        'stopActiveAlarm',
+        <String, Object?>{
+          'alarmId': alarmId,
+          'emergency': emergency,
+        },
+      );
+      return stopped ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
     }
   }
 

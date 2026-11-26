@@ -1,5 +1,6 @@
 package com.wakequest.wakequest
 
+import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -19,17 +20,29 @@ class MainActivity : FlutterActivity() {
                     "scheduleAlarm" -> {
                         val alarmId = call.argument<Int>("alarmId")
                         val triggerAtMillis = call.argument<Number>("triggerAtMillis")?.toLong()
-                        val label = call.argument<String>("label").orEmpty()
                         if (alarmId == null || triggerAtMillis == null) {
                             result.error("INVALID_ARGS", "alarmId and triggerAtMillis are required", null)
                             return@setMethodCallHandler
                         }
-                        val scheduled = AlarmScheduler.scheduleAlarm(
-                            context = applicationContext,
+                        val daysRaw = call.argument<List<*>>("daysOfWeek") ?: emptyList<Any>()
+                        val days = daysRaw.mapNotNull { (it as? Number)?.toInt() }
+                        val payload = AlarmPayload(
                             alarmId = alarmId,
                             triggerAtMillis = triggerAtMillis,
-                            label = label
+                            label = call.argument<String>("label").orEmpty(),
+                            soundSource = call.argument<String>("soundSource") ?: "BUNDLED",
+                            soundUri = call.argument<String>("soundUri") ?: "sunrise_chime",
+                            vibrationPattern = call.argument<String>("vibrationPattern") ?: "STANDARD",
+                            gentleWakeEnabled = call.argument<Boolean>("gentleWakeEnabled") ?: true,
+                            volumeStart = call.argument<Int>("volumeStart") ?: 20,
+                            volumeMax = call.argument<Int>("volumeMax") ?: 80,
+                            quickAlarm = call.argument<Boolean>("quickAlarm") ?: false,
+                            repeatEnabled = call.argument<Boolean>("repeatEnabled") ?: false,
+                            hour = call.argument<Int>("hour") ?: 0,
+                            minute = call.argument<Int>("minute") ?: 0,
+                            daysOfWeek = days
                         )
+                        val scheduled = AlarmScheduler.scheduleAlarm(applicationContext, payload)
                         result.success(
                             mapOf(
                                 "scheduled" to scheduled.scheduled,
@@ -48,6 +61,22 @@ class MainActivity : FlutterActivity() {
                         }
                         val cancelled = AlarmScheduler.cancelAlarm(applicationContext, alarmId)
                         result.success(cancelled)
+                    }
+
+                    "stopActiveAlarm" -> {
+                        val alarmId = call.argument<Int>("alarmId") ?: -1
+                        val emergency = call.argument<Boolean>("emergency") ?: false
+                        val stopIntent = Intent(applicationContext, AlarmForegroundService::class.java).apply {
+                            action = if (emergency) {
+                                AlarmScheduler.ACTION_EMERGENCY_STOP
+                            } else {
+                                AlarmScheduler.ACTION_STOP_ALARM
+                            }
+                            putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
+                            putExtra(AlarmScheduler.EXTRA_EMERGENCY, emergency)
+                        }
+                        applicationContext.stopService(stopIntent)
+                        result.success(true)
                     }
 
                     "canScheduleExactAlarms" -> {
