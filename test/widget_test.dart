@@ -84,6 +84,10 @@ void main() {
       ),
     );
 
+    // Scroll down so alarm card 1 is clearly above the FAB
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+    await tester.pumpAndSettle();
+
     // Open menu on alarm 1 and cancel deletion
     await tester.tap(find.byKey(const Key('alarm-menu-1')));
     await tester.pumpAndSettle();

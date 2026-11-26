@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/features/alarms/presentation/widgets/alarm_list_summary_strip.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/challenge_sequence_section.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/label_and_repeat_section.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/sound_and_vibration_section.dart';
@@ -11,9 +12,11 @@ class AlarmFormPage extends StatefulWidget {
   const AlarmFormPage({
     super.key,
     this.initialAlarm,
+    this.existingAlarms = const <Alarm>[],
   });
 
   final Alarm? initialAlarm;
+  final List<Alarm> existingAlarms;
 
   bool get isEditing => initialAlarm != null;
 
@@ -164,6 +167,18 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
   void dispose() {
     _labelController.dispose();
     super.dispose();
+  }
+
+  List<Alarm> _findNearbyAlarms(Alarm draft) {
+    if (!draft.enabled) return const [];
+    return widget.existingAlarms
+        .where(
+          (other) =>
+              other.id != draft.id &&
+              other.enabled &&
+              AlarmListSummaryStrip.minuteDistance(other, draft) <= 10,
+        )
+        .toList(growable: false);
   }
 
   Alarm _buildDraftAlarm() {
@@ -477,7 +492,10 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
               const SizedBox(height: 14),
 
               // Section 6: Save Summary Preview
-              _AlarmSaveSummaryCard(draft: draft),
+              _AlarmSaveSummaryCard(
+                draft: draft,
+                nearbyAlarms: _findNearbyAlarms(draft),
+              ),
               ],
             ),
           ),
@@ -545,9 +563,13 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
 }
 
 class _AlarmSaveSummaryCard extends StatelessWidget {
-  const _AlarmSaveSummaryCard({required this.draft});
+  const _AlarmSaveSummaryCard({
+    required this.draft,
+    this.nearbyAlarms = const <Alarm>[],
+  });
 
   final Alarm draft;
+  final List<Alarm> nearbyAlarms;
 
   @override
   Widget build(BuildContext context) {
@@ -638,6 +660,40 @@ class _AlarmSaveSummaryCard extends StatelessWidget {
               color: WakeQuestColors.accentSoft,
             ),
           ),
+          if (nearbyAlarms.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: const Key('form-nearby-alarm-notice'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: WakeQuestColors.warningAmber.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: WakeQuestColors.warningAmber.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.schedule_rounded,
+                    size: 15,
+                    color: WakeQuestColors.warningAmber,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Berdekatan dengan "${nearbyAlarms.first.displayLabel}" (${nearbyAlarms.first.formattedTime}).',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: WakeQuestColors.warningAmber,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -6,6 +6,7 @@ import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/alarm_card.dart';
+import 'package:wakequest/features/alarms/presentation/widgets/alarm_list_summary_strip.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/empty_alarm_state.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/next_alarm_banner.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/permission_banner.dart';
@@ -334,6 +335,13 @@ class _AlarmListPageState extends State<AlarmListPage> {
                       ),
                     ),
                   ),
+                  if (allAlarms.isNotEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                      sliver: SliverToBoxAdapter(
+                        child: AlarmListSummaryStrip(alarms: allAlarms),
+                      ),
+                    ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
                     sliver: SliverToBoxAdapter(

@@ -51,7 +51,10 @@ class _WakeQuestHome extends StatelessWidget {
   Future<void> _openAlarmForm(BuildContext context, {Alarm? existing}) async {
     final result = await Navigator.of(context).push<Alarm>(
       MaterialPageRoute(
-        builder: (_) => AlarmFormPage(initialAlarm: existing),
+        builder: (_) => AlarmFormPage(
+          initialAlarm: existing,
+          existingAlarms: alarmRepository.alarms,
+        ),
       ),
     );
 

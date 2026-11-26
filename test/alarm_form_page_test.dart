@@ -55,6 +55,9 @@ void main() {
       ),
     );
 
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('alarm-card-1')));
     await tester.pumpAndSettle();
 
