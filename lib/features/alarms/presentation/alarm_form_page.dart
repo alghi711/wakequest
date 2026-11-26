@@ -576,34 +576,164 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
               ),
               const SizedBox(height: 14),
 
-              // Section 5: Wake Controls Summary
+              // Section 5: Interactive Wake Controls (Gentle Wake, Smart Snooze, Wake-up Check)
               _FormSectionCard(
                 title: 'Kendali Bangun',
                 icon: Icons.tune_rounded,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _SummaryInfoRow(
-                      icon: Icons.volume_up_rounded,
-                      label: 'Gentle Wake',
-                      value: _gentleWakeEnabled
-                          ? 'Aktif ($_volumeStart% → $_volumeMax%)'
-                          : 'Nonaktif',
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Gentle Wake (Volume Bertahap)',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: WakeQuestColors.textPrimaryDark,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Volume meningkat bertahap sampai batas aman',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: WakeQuestColors.textSecondaryDark,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          key: const Key('gentle-wake-switch'),
+                          value: _gentleWakeEnabled,
+                          onChanged: (val) =>
+                              setState(() => _gentleWakeEnabled = val),
+                        ),
+                      ],
                     ),
-                    const Divider(height: 20),
-                    _SummaryInfoRow(
-                      icon: Icons.snooze_rounded,
-                      label: 'Smart Snooze',
-                      value: _snoozeMax > 0
-                          ? '$_snoozeDurationMin menit · Maks $_snoozeMax×'
-                          : 'Nonaktif',
+                    if (_gentleWakeEnabled) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Text(
+                            'Batas volume aman',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: WakeQuestColors.textSecondaryDark,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '$_volumeStart% → $_volumeMax%',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: WakeQuestColors.accentSoft,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                      Slider(
+                        key: const Key('gentle-wake-max-slider'),
+                        value: _volumeMax.toDouble(),
+                        min: 40,
+                        max: 100,
+                        divisions: 12,
+                        label: '$_volumeMax%',
+                        onChanged: (val) {
+                          setState(() {
+                            _volumeMax = val.round();
+                            if (_volumeStart > _volumeMax) {
+                              _volumeStart = _volumeMax;
+                            }
+                          });
+                        },
+                      ),
+                    ],
+                    const Divider(height: 24),
+                    const Text(
+                      'Smart Snooze',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: WakeQuestColors.textPrimaryDark,
+                      ),
                     ),
-                    const Divider(height: 20),
-                    _SummaryInfoRow(
-                      icon: Icons.verified_user_outlined,
-                      label: 'Wake-up Check',
-                      value: _wakeupCheckDelayMin > 0
-                          ? '$_wakeupCheckDelayMin menit setelah mati'
-                          : 'Nonaktif',
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final maxCount in const [0, 1, 2, 3, 5])
+                          ChoiceChip(
+                            key: Key('snooze-max-$maxCount'),
+                            label: Text(
+                              maxCount == 0
+                                  ? 'Tanpa Snooze'
+                                  : 'Maks $maxCount×',
+                            ),
+                            selected: _snoozeMax == maxCount,
+                            onSelected: (_) =>
+                                setState(() => _snoozeMax = maxCount),
+                          ),
+                      ],
+                    ),
+                    if (_snoozeMax > 0) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final minutes in const [3, 5, 10, 15])
+                            ChoiceChip(
+                              key: Key('snooze-duration-$minutes'),
+                              label: Text('$minutes menit'),
+                              selected: _snoozeDurationMin == minutes,
+                              onSelected: (_) =>
+                                  setState(() => _snoozeDurationMin = minutes),
+                            ),
+                        ],
+                      ),
+                    ],
+                    const Divider(height: 24),
+                    const Text(
+                      'Wake-up Check (Konfirmasi Bangun)',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: WakeQuestColors.textPrimaryDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Meminta konfirmasi beberapa menit setelah alarm mati agar tidak tidur lagi',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: WakeQuestColors.textSecondaryDark,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final delay in const [0, 3, 5, 10])
+                          ChoiceChip(
+                            key: Key('wakeup-check-$delay'),
+                            label: Text(
+                              delay == 0 ? 'Nonaktif' : '$delay menit',
+                            ),
+                            selected: _wakeupCheckDelayMin == delay,
+                            onSelected: (_) =>
+                                setState(() => _wakeupCheckDelayMin = delay),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -865,71 +995,29 @@ class _FormSectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: WakeQuestColors.accentSoft),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: WakeQuestColors.textPrimaryDark,
+          Semantics(
+            header: true,
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: WakeQuestColors.accentSoft),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: WakeQuestColors.textPrimaryDark,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 14),
           child,
         ],
       ),
-    );
-  }
-}
-
-class _SummaryInfoRow extends StatelessWidget {
-  const _SummaryInfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 17, color: WakeQuestColors.textSecondaryDark),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13.5,
-              color: WakeQuestColors.textSecondaryDark,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: WakeQuestColors.textPrimaryDark,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

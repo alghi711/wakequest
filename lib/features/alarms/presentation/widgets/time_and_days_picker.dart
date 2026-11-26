@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
@@ -27,11 +28,13 @@ class AlarmTimePickerCard extends StatelessWidget {
   ];
 
   void _stepHour(int delta) {
+    HapticFeedback.selectionClick();
     final next = (hour + delta) % 24;
     onChanged(next < 0 ? next + 24 : next, minute);
   }
 
   void _stepMinute(int delta) {
+    HapticFeedback.selectionClick();
     final next = (minute + delta) % 60;
     onChanged(hour, next < 0 ? next + 60 : next);
   }
@@ -168,26 +171,31 @@ class _TimeSpinnerColumn extends StatelessWidget {
             color: WakeQuestColors.textSecondaryDark,
           ),
         ),
-        InkWell(
-          onTap: onTapValue,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            width: 86,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: WakeQuestColors.surfaceDark,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: WakeQuestColors.borderDark),
-            ),
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 44,
-                fontWeight: FontWeight.w700,
-                height: 1.05,
-                color: WakeQuestColors.textPrimaryDark,
-                fontFeatures: [FontFeature.tabularFigures()],
+        Semantics(
+          button: true,
+          excludeSemantics: true,
+          label: '$label saat ini $value, ketuk untuk buka pemilih jam',
+          child: InkWell(
+            onTap: onTapValue,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 86, minHeight: 56),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: WakeQuestColors.surfaceDark,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: WakeQuestColors.borderDark),
+              ),
+              child: Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 44,
+                  fontWeight: FontWeight.w700,
+                  height: 1.05,
+                  color: WakeQuestColors.textPrimaryDark,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),
@@ -240,6 +248,16 @@ class ActiveDaysPicker extends StatelessWidget {
     final set = daysOfWeek.toSet();
     return target.every(set.contains);
   }
+
+  static const Map<int, String> _fullDayNames = {
+    1: 'Senin',
+    2: 'Selasa',
+    3: 'Rabu',
+    4: 'Kamis',
+    5: 'Jumat',
+    6: 'Sabtu',
+    7: 'Minggu',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -318,8 +336,12 @@ class ActiveDaysPicker extends StatelessWidget {
               _DayCircleButton(
                 key: Key('alarm-form-day-$day'),
                 label: Alarm.dayShortLabels[day] ?? '',
+                semanticLabel: 'Hari ${_fullDayNames[day] ?? ''}',
                 selected: repeatEnabled && daysOfWeek.contains(day),
-                onTap: () => onToggleDay(day),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onToggleDay(day);
+                },
               ),
           ],
         ),
@@ -394,41 +416,50 @@ class _DayCircleButton extends StatelessWidget {
   const _DayCircleButton({
     super.key,
     required this.label,
+    required this.semanticLabel,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
+  final String semanticLabel;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          color: selected
-              ? WakeQuestColors.accent
-              : WakeQuestColors.bgDark.withValues(alpha: 0.6),
-          border: Border.all(
+    return Semantics(
+      button: true,
+      selected: selected,
+      excludeSemantics: true,
+      label: semanticLabel,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          constraints: const BoxConstraints(minWidth: 42, minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
             color: selected
-                ? WakeQuestColors.accentSoft
-                : WakeQuestColors.borderDark,
+                ? WakeQuestColors.accent
+                : WakeQuestColors.bgDark.withValues(alpha: 0.6),
+            border: Border.all(
+              color: selected
+                  ? WakeQuestColors.accentSoft
+                  : WakeQuestColors.borderDark,
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? Colors.white : WakeQuestColors.textSecondaryDark,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color:
+                  selected ? Colors.white : WakeQuestColors.textSecondaryDark,
+            ),
           ),
         ),
       ),

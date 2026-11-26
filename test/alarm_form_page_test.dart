@@ -266,4 +266,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.getById(1), isNotNull);
   });
+
+  testWidgets(
+      'Configures Gentle Wake, Smart Snooze, Wake-up Check and exposes accessibility labels',
+      (WidgetTester tester) async {
+    final repo = MockAlarmRepository(initialAlarms: const []);
+    await tester.pumpWidget(
+      WakeQuestApp(
+        alarmRepository: repo,
+        permissionRepository: _grantedPermissions(),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('add-alarm-fab')));
+    await tester.pumpAndSettle();
+
+    // Check day semantic label for screen readers
+    expect(find.bySemanticsLabel('Hari Senin'), findsOneWidget);
+
+    // Configure Gentle Wake off, Snooze 10m x2, Wake-up Check 5m
+    final gentleSwitch = find.byKey(const Key('gentle-wake-switch'));
+    await tester.ensureVisible(gentleSwitch);
+    await tester.tap(gentleSwitch);
+    await tester.pumpAndSettle();
+
+    final snoozeMax2 = find.byKey(const Key('snooze-max-2'));
+    await tester.ensureVisible(snoozeMax2);
+    await tester.tap(snoozeMax2);
+    await tester.pumpAndSettle();
+
+    final snooze10 = find.byKey(const Key('snooze-duration-10'));
+    await tester.ensureVisible(snooze10);
+    await tester.tap(snooze10);
+    await tester.pumpAndSettle();
+
+    final wakeup5 = find.byKey(const Key('wakeup-check-5'));
+    await tester.ensureVisible(wakeup5);
+    await tester.tap(wakeup5);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('alarm-form-save-button')));
+    await tester.pumpAndSettle();
+
+    expect(repo.alarms.length, 1);
+    final saved = repo.alarms.first;
+    expect(saved.gentleWakeEnabled, isFalse);
+    expect(saved.snoozeMax, 2);
+    expect(saved.snoozeDurationMin, 10);
+    expect(saved.wakeupCheckDelayMin, 5);
+  });
 }
