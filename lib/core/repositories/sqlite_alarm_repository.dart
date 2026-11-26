@@ -7,6 +7,7 @@ import 'package:wakequest/core/database/wakequest_database.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
+import 'package:wakequest/core/services/next_alarm_calculator.dart';
 
 class SqliteAlarmRepository extends AlarmRepository {
   SqliteAlarmRepository({required this.database});
@@ -124,8 +125,90 @@ class SqliteAlarmRepository extends AlarmRepository {
   }
 
   Future<Alarm?> fetchNextActiveAlarm([DateTime? reference]) async {
-    await fetchAllAlarms();
-    return nextActiveAlarm(reference);
+    final result = await queryNextActiveAlarm(reference);
+    return result?.alarm;
+  }
+
+  /// Queries only enabled alarms directly via indexed SQLite filter (`enabled = 1`),
+  /// attaches their ordered challenges, and computes the soonest upcoming alarm.
+  Future<NextActiveAlarmResult?> queryNextActiveAlarm([
+    DateTime? reference,
+  ]) async {
+    final enabledAlarms = await fetchEnabledAlarms();
+    final now = reference ?? DateTime.now();
+    return NextAlarmCalculator.findNextActive(enabledAlarms, now);
+  }
+
+  /// Direct SQLite query returning only active (`enabled = 1`) alarms with challenges.
+  Future<List<Alarm>> fetchEnabledAlarms() async {
+    final db = await database.open();
+    final alarmRows = await db.query(
+      DbTables.alarms,
+      where: 'enabled = ?',
+      whereArgs: [1],
+      orderBy: 'hour ASC, minute ASC, id ASC',
+    );
+    if (alarmRows.isEmpty) return const <Alarm>[];
+
+    final ids = alarmRows.map((r) => r['id'] as int).toList(growable: false);
+    final placeholders = List.filled(ids.length, '?').join(',');
+    final challengeRows = await db.rawQuery('''
+      SELECT
+        ac.id,
+        ac.alarm_id,
+        ac.difficulty,
+        ac.sequence_order,
+        ac.is_required,
+        ac.config_json,
+        c.code AS challenge_code
+      FROM ${DbTables.alarmChallenges} ac
+      INNER JOIN ${DbTables.challenges} c ON c.id = ac.challenge_id
+      WHERE ac.alarm_id IN ($placeholders)
+      ORDER BY ac.alarm_id ASC, ac.sequence_order ASC, ac.id ASC
+    ''', ids);
+
+    final challengesByAlarm = _groupChallenges(challengeRows);
+    return alarmRows
+        .map(
+          (row) => _alarmFromDbRow(
+            row,
+            challengesByAlarm[row['id'] as int] ?? const <AlarmChallengeConfig>[],
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Map<int, List<AlarmChallengeConfig>> _groupChallenges(
+    List<Map<String, Object?>> challengeRows,
+  ) {
+    final challengesByAlarm = <int, List<AlarmChallengeConfig>>{};
+    for (final row in challengeRows) {
+      final alarmId = row['alarm_id'] as int;
+      final configRaw = row['config_json'] as String? ?? '{}';
+      Map<String, dynamic> configMap = const <String, dynamic>{};
+      try {
+        final decoded = jsonDecode(configRaw);
+        if (decoded is Map<String, dynamic>) {
+          configMap = decoded;
+        }
+      } catch (_) {
+        configMap = const <String, dynamic>{};
+      }
+
+      challengesByAlarm.putIfAbsent(alarmId, () => <AlarmChallengeConfig>[]).add(
+            AlarmChallengeConfig(
+              id: row['id'] as int,
+              type: ChallengeType.fromCode(row['challenge_code'] as String),
+              difficulty: ChallengeDifficulty.fromCode(
+                row['difficulty'] as String? ?? 'MEDIUM',
+              ),
+              sequenceOrder: row['sequence_order'] as int? ?? 1,
+              isRequired: (row['is_required'] as int? ?? 1) == 1,
+              config: configMap,
+            ),
+          );
+    }
+    return challengesByAlarm;
   }
 
   Future<Alarm> createAlarmAsync(Alarm alarm) {
