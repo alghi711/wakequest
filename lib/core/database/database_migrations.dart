@@ -4,10 +4,11 @@ import 'package:wakequest/core/database/database_schema.dart';
 typedef MigrationStep = Future<void> Function(Transaction txn);
 
 class DatabaseMigrations {
-  static const int currentVersion = 1;
+  static const int currentVersion = 2;
 
   static final Map<int, MigrationStep> _migrations = <int, MigrationStep>{
     1: _migrateToV1,
+    2: _migrateToV2,
   };
 
   static Future<void> onConfigure(Database db) async {
@@ -66,5 +67,11 @@ class DatabaseMigrations {
         'updated_at': isoNow,
       });
     }
+  }
+
+  static Future<void> _migrateToV2(Transaction txn) async {
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarms} ADD COLUMN quick_target_at TEXT',
+    );
   }
 }

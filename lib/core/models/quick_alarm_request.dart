@@ -52,12 +52,13 @@ class QuickAlarmDraft {
   }
 
   Alarm toAlarm(DateTime reference) {
-    final target = computeTargetTime(reference);
+    final exactTarget = reference.add(Duration(minutes: durationMinutes));
+    final displayTarget = computeTargetTime(reference);
     return Alarm(
       id: 0,
       label: effectiveLabel,
-      hour: target.hour,
-      minute: target.minute,
+      hour: displayTarget.hour,
+      minute: displayTarget.minute,
       daysOfWeek: const <int>[],
       repeatEnabled: false,
       enabled: true,
@@ -71,6 +72,7 @@ class QuickAlarmDraft {
       snoozeMax: 1,
       wakeupCheckDelayMin: 0,
       quickAlarm: true,
+      quickTargetAt: exactTarget,
       challenges: enableMathChallenge
           ? const [
               AlarmChallengeConfig(

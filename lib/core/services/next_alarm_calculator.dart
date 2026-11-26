@@ -18,6 +18,12 @@ class NextAlarmCalculator {
   static DateTime? computeNextTrigger(Alarm alarm, DateTime reference) {
     if (!alarm.enabled) return null;
 
+    if (alarm.quickAlarm && alarm.quickTargetAt != null) {
+      return alarm.quickTargetAt!.isAfter(reference)
+          ? alarm.quickTargetAt
+          : null;
+    }
+
     final todaySlot = DateTime(
       reference.year,
       reference.month,

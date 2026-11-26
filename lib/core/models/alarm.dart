@@ -79,6 +79,7 @@ class Alarm {
     this.snoozeMax = 3,
     this.wakeupCheckDelayMin = 0,
     this.quickAlarm = false,
+    this.quickTargetAt,
     this.challenges = const <AlarmChallengeConfig>[],
     this.qrTargets = const <QrTargetConfig>[],
     this.photoTargets = const <PhotoTargetConfig>[],
@@ -105,6 +106,7 @@ class Alarm {
   final int snoozeMax;
   final int wakeupCheckDelayMin;
   final bool quickAlarm;
+  final DateTime? quickTargetAt;
   final List<AlarmChallengeConfig> challenges;
   final List<QrTargetConfig> qrTargets;
   final List<PhotoTargetConfig> photoTargets;
@@ -188,6 +190,9 @@ class Alarm {
   DateTime? nextTriggerDateTime([DateTime? reference]) {
     if (!enabled) return null;
     final now = reference ?? DateTime.now();
+    if (quickAlarm && quickTargetAt != null) {
+      return quickTargetAt!.isAfter(now) ? quickTargetAt : null;
+    }
     final todayCandidate = DateTime(
       now.year,
       now.month,
@@ -273,6 +278,8 @@ class Alarm {
     int? snoozeMax,
     int? wakeupCheckDelayMin,
     bool? quickAlarm,
+    DateTime? quickTargetAt,
+    bool clearQuickTargetAt = false,
     List<AlarmChallengeConfig>? challenges,
     List<QrTargetConfig>? qrTargets,
     List<PhotoTargetConfig>? photoTargets,
@@ -297,6 +304,8 @@ class Alarm {
       snoozeMax: snoozeMax ?? this.snoozeMax,
       wakeupCheckDelayMin: wakeupCheckDelayMin ?? this.wakeupCheckDelayMin,
       quickAlarm: quickAlarm ?? this.quickAlarm,
+      quickTargetAt:
+          clearQuickTargetAt ? null : (quickTargetAt ?? this.quickTargetAt),
       challenges: challenges ?? this.challenges,
       qrTargets: qrTargets ?? this.qrTargets,
       photoTargets: photoTargets ?? this.photoTargets,

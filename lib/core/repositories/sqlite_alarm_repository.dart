@@ -637,6 +637,7 @@ class SqliteAlarmRepository extends AlarmRepository {
       'snooze_max': alarm.snoozeMax,
       'wakeup_check_delay_min': alarm.wakeupCheckDelayMin,
       'quick_alarm': alarm.quickAlarm ? 1 : 0,
+      'quick_target_at': alarm.quickTargetAt?.toIso8601String(),
       'created_at': alarm.createdAt.toIso8601String(),
       'updated_at': alarm.updatedAt.toIso8601String(),
     };
@@ -681,6 +682,9 @@ class SqliteAlarmRepository extends AlarmRepository {
       snoozeMax: row['snooze_max'] as int? ?? 3,
       wakeupCheckDelayMin: row['wakeup_check_delay_min'] as int? ?? 0,
       quickAlarm: (row['quick_alarm'] as int? ?? 0) == 1,
+      quickTargetAt: row['quick_target_at'] is String
+          ? DateTime.tryParse(row['quick_target_at'] as String)
+          : null,
       challenges: List<AlarmChallengeConfig>.unmodifiable(challenges),
       qrTargets: List<QrTargetConfig>.unmodifiable(qrTargets),
       photoTargets: List<PhotoTargetConfig>.unmodifiable(photoTargets),

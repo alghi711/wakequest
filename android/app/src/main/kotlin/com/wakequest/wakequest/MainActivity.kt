@@ -90,6 +90,21 @@ class MainActivity : FlutterActivity() {
                         result.success(AlarmScheduler.canScheduleExactAlarms(applicationContext))
                     }
 
+                    "getPersistedQuickAlarms" -> {
+                        val persisted = AlarmScheduler.readAllPersistedSchedules(applicationContext)
+                            .filter { it.quickAlarm }
+                            .map { payload ->
+                                mapOf(
+                                    "alarmId" to payload.alarmId,
+                                    "triggerAtMillis" to payload.triggerAtMillis,
+                                    "label" to payload.label,
+                                    "hour" to payload.hour,
+                                    "minute" to payload.minute
+                                )
+                            }
+                        result.success(persisted)
+                    }
+
                     else -> result.notImplemented()
                 }
             }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
@@ -10,6 +12,7 @@ import 'package:wakequest/core/repositories/sqlite_alarm_repository.dart';
 import 'package:wakequest/core/services/alarm_reschedule_service.dart';
 import 'package:wakequest/core/services/exact_alarm_permission_service.dart';
 import 'package:wakequest/core/services/native_alarm_scheduler.dart';
+import 'package:wakequest/core/services/quick_alarm_recovery_service.dart';
 import 'package:wakequest/core/services/quick_alarm_scheduler_service.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_form_page.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_list_page.dart';
@@ -123,6 +126,15 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
       final repo = widget.permissionRepository;
       if (repo is NativePermissionRepository) {
         repo.refresh();
+      }
+      final alarmRepo = widget.alarmRepository;
+      if (alarmRepo is SqliteAlarmRepository) {
+        final recovery = QuickAlarmRecoveryService(
+          alarmRepository: alarmRepo,
+          quickAlarmRepository: QuickAlarmRepository(alarmRepository: alarmRepo),
+          scheduler: alarmRepo.scheduler,
+        );
+        unawaited(recovery.recoverAfterRestart());
       }
     }
   }
