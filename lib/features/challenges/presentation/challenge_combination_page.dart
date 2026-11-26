@@ -31,6 +31,8 @@ class ChallengeCombinationPage extends StatefulWidget {
 class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
   late ChallengeCombinationDraft _draft;
   int _nextId = 200;
+  String? _lastSimulationMessage;
+  bool _lastSimulationSuccess = true;
 
   @override
   void initState() {
@@ -157,6 +159,7 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
     final result = await Navigator.of(context).push<ChallengeRunResult>(
       MaterialPageRoute(
         builder: (_) => SequentialChallengeRunnerPage(
+          isSimulationMode: true,
           session: ChallengeRunSession(
             alarmLabel: '${_draft.alarmLabel} (Simulasi Gabungan)',
             challenges: _draft.steps,
@@ -164,10 +167,24 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
         ),
       ),
     );
-    if (result == null || !mounted) return;
+    if (!mounted) return;
+    if (result == null) {
+      setState(() {
+        _lastSimulationSuccess = false;
+        _lastSimulationMessage =
+            'Kembali dari uji coba — rangkaian tantangan tetap tersimpan untuk diedit.';
+      });
+      return;
+    }
+    final skipSuffix =
+        result.skippedCount > 0 ? ', ${result.skippedCount} dilewati' : '';
     final msg = result.emergencyStopped
-        ? 'Simulasi dihentikan darurat (${result.completedCount}/${result.totalCount} selesai).'
-        : 'Simulasi lulus ${result.completedCount}/${result.totalCount} tantangan dalam ${result.totalAttempts} percobaan!';
+        ? 'Simulasi dihentikan darurat (${result.completedCount}/${result.totalCount} selesai$skipSuffix).'
+        : 'Simulasi lulus ${result.completedCount}/${result.totalCount} tantangan$skipSuffix (${result.totalAttempts} percobaan)!';
+    setState(() {
+      _lastSimulationSuccess = !result.emergencyStopped;
+      _lastSimulationMessage = msg;
+    });
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -197,14 +214,26 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
         ),
       ),
     );
-    if (summary == null || !mounted) return;
+    if (!mounted) return;
+    if (summary == null) {
+      setState(() {
+        _lastSimulationSuccess = false;
+        _lastSimulationMessage =
+            'Simulasi alarm ditutup sebelum selesai — pengaturan tetap terjaga.';
+      });
+      return;
+    }
+    final msg =
+        'Simulasi alarm selesai: ${summary.challengesCompleted}/${summary.totalChallenges} tantangan (${summary.snoozeCount}x snooze).';
+    setState(() {
+      _lastSimulationSuccess = true;
+      _lastSimulationMessage = msg;
+    });
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            'Simulasi alarm selesai: ${summary.challengesCompleted}/${summary.totalChallenges} tantangan.',
-          ),
+          content: Text(msg),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -380,6 +409,51 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
                     ],
                   ),
                 ),
+                if (_lastSimulationMessage != null) ...[
+                  const SizedBox(height: 12),
+                  BrutalBox(
+                    key: const Key('combo-last-simulation-banner'),
+                    color: _lastSimulationSuccess
+                        ? WakeQuestColors.popLime.withValues(alpha: 0.4)
+                        : WakeQuestColors.popPeach.withValues(alpha: 0.45),
+                    radius: 13,
+                    shadowOffset: const Offset(2.5, 2.5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _lastSimulationSuccess
+                              ? Icons.check_circle_rounded
+                              : Icons.replay_rounded,
+                          size: 18,
+                          color: WakeQuestColors.ink,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _lastSimulationMessage!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: WakeQuestColors.ink,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          key: const Key('combo-dismiss-sim-banner'),
+                          tooltip: 'Tutup ringkasan uji coba',
+                          onPressed: () =>
+                              setState(() => _lastSimulationMessage = null),
+                          icon: const Icon(Icons.close_rounded, size: 16),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 18),
 
                 // Multi-challenge picker with presets & category filters

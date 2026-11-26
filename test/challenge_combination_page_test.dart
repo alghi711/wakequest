@@ -237,7 +237,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tantangan Bangun'), findsOneWidget);
 
-    // Exit challenge simulation via Emergency Stop -> returns to combo page with SnackBar
+    // Exit challenge simulation via Emergency Stop -> returns to combo page with banner
     await tester.ensureVisible(
       find.byKey(const Key('ring-emergency-stop-button')),
     );
@@ -246,6 +246,22 @@ void main() {
     await tester.tap(find.byKey(const Key('emergency-stop-confirm-button')));
     await tester.pumpAndSettle();
     expect(find.text('Gabung Tantangan'), findsOneWidget);
+    expect(
+      find.byKey(const Key('combo-last-simulation-banner')),
+      findsOneWidget,
+    );
+
+    // Re-open simulation and use the Simulation Back button -> returns cleanly preserving draft
+    await tester.ensureVisible(
+      find.byKey(const Key('combo-test-challenges-button')),
+    );
+    await tester.tap(find.byKey(const Key('combo-test-challenges-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('seq-simulation-back-button')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('seq-simulation-back-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Gabung Tantangan'), findsOneWidget);
+    expect(find.text('Daftar Terpilih (2/5)'), findsOneWidget);
 
     // Launch full AlarmRingFlowPage via "Simulasi Alarm"
     await tester.ensureVisible(

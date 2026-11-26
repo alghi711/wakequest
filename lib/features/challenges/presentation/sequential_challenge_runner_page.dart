@@ -21,6 +21,7 @@ class SequentialChallengeRunnerPage extends StatefulWidget {
     super.key,
     this.session,
     this.onFinished,
+    this.isSimulationMode = false,
     this.autoTickElapsed = true,
     this.mathProblemsOverride,
     this.memorySequenceOverride,
@@ -31,6 +32,7 @@ class SequentialChallengeRunnerPage extends StatefulWidget {
 
   final ChallengeRunSession? session;
   final ValueChanged<ChallengeRunResult>? onFinished;
+  final bool isSimulationMode;
   final bool autoTickElapsed;
   final List<MathProblem>? mathProblemsOverride;
   final List<int>? memorySequenceOverride;
@@ -238,16 +240,30 @@ class _SequentialChallengeRunnerPageState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Header with elapsed stopwatch & step fraction
+                      // Header with optional simulation back button, elapsed stopwatch & step fraction
                       Row(
                         children: [
-                          const BrutalIconSquare(
-                            icon: Icons.layers_rounded,
-                            color: WakeQuestColors.popYellow,
-                            size: 42,
-                            iconSize: 22,
-                          ),
-                          const SizedBox(width: 10),
+                          if (widget.isSimulationMode) ...[
+                            BrutalSquareActionButton(
+                              key: const Key('seq-simulation-back-button'),
+                              icon: Icons.arrow_back_rounded,
+                              tooltip: 'Kembali ke Pengaturan',
+                              size: 40,
+                              onTap: () {
+                                _elapsedTimer?.cancel();
+                                Navigator.of(context).maybePop();
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                          ] else ...[
+                            const BrutalIconSquare(
+                              icon: Icons.layers_rounded,
+                              color: WakeQuestColors.popYellow,
+                              size: 42,
+                              iconSize: 22,
+                            ),
+                            const SizedBox(width: 10),
+                          ],
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
