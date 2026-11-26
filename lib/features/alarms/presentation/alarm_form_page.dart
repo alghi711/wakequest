@@ -3,6 +3,7 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/label_and_repeat_section.dart';
+import 'package:wakequest/features/alarms/presentation/widgets/sound_and_vibration_section.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/time_and_days_picker.dart';
 
 class AlarmFormPage extends StatefulWidget {
@@ -342,24 +343,35 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
               ),
               const SizedBox(height: 14),
 
-              // Section 4: Sound, Vibration & Wake Controls Summary
+              // Section 4: Sound & Vibration
               _FormSectionCard(
-                title: 'Suara, Getaran & Kendali Bangun',
+                title: 'Suara & Getaran',
+                icon: Icons.music_note_rounded,
+                child: SoundAndVibrationSection(
+                  soundSource: _soundSource,
+                  soundUri: _soundUri,
+                  vibrationPattern: _vibrationPattern,
+                  onSoundChanged: (source, uri) {
+                    setState(() {
+                      _soundSource = source;
+                      _soundUri = uri;
+                    });
+                  },
+                  onVibrationChanged: (pattern) {
+                    setState(() {
+                      _vibrationPattern = pattern;
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Section 5: Wake Controls Summary
+              _FormSectionCard(
+                title: 'Kendali Bangun',
                 icon: Icons.tune_rounded,
                 child: Column(
                   children: [
-                    _SummaryInfoRow(
-                      icon: Icons.music_note_rounded,
-                      label: 'Suara Alarm',
-                      value: draft.soundDisplayName,
-                    ),
-                    const Divider(height: 20),
-                    _SummaryInfoRow(
-                      icon: Icons.vibration_rounded,
-                      label: 'Pola Getaran',
-                      value: draft.vibrationDisplayName,
-                    ),
-                    const Divider(height: 20),
                     _SummaryInfoRow(
                       icon: Icons.volume_up_rounded,
                       label: 'Gentle Wake',
