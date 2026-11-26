@@ -55,7 +55,12 @@ void main() {
       ),
     );
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -480));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('alarm-card-1')),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byKey(const Key('alarm-card-1')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('alarm-card-1')));
@@ -238,7 +243,12 @@ void main() {
       ),
     );
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -480));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('alarm-card-1')),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byKey(const Key('alarm-card-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('alarm-card-1')));
     await tester.pumpAndSettle();
@@ -259,12 +269,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.getById(1), isNull);
-    expect(find.text('Koleksi Alarmku'), findsOneWidget);
 
     // Undo restores alarm
     await tester.tap(find.text('Urungkan'));
     await tester.pumpAndSettle();
     expect(repo.getById(1), isNotNull);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    expect(find.text('Koleksi Alarmku'), findsOneWidget);
   });
 
   testWidgets(

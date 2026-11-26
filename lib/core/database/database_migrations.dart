@@ -4,11 +4,12 @@ import 'package:wakequest/core/database/database_schema.dart';
 typedef MigrationStep = Future<void> Function(Transaction txn);
 
 class DatabaseMigrations {
-  static const int currentVersion = 2;
+  static const int currentVersion = 3;
 
   static final Map<int, MigrationStep> _migrations = <int, MigrationStep>{
     1: _migrateToV1,
     2: _migrateToV2,
+    3: _migrateToV3,
   };
 
   static Future<void> onConfigure(Database db) async {
@@ -72,6 +73,27 @@ class DatabaseMigrations {
   static Future<void> _migrateToV2(Transaction txn) async {
     await txn.execute(
       'ALTER TABLE ${DbTables.alarms} ADD COLUMN quick_target_at TEXT',
+    );
+  }
+
+  static Future<void> _migrateToV3(Transaction txn) async {
+    await txn.execute(
+      "ALTER TABLE ${DbTables.alarmLogs} ADD COLUMN alarm_label_snapshot TEXT NOT NULL DEFAULT ''",
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarmLogs} ADD COLUMN wakeup_check_scheduled_at TEXT',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarmLogs} ADD COLUMN wakeup_check_confirmed_at TEXT',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarmLogs} ADD COLUMN final_volume_percent INTEGER NOT NULL DEFAULT 0',
+    );
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_alarm_logs_status_created ON ${DbTables.alarmLogs}(final_status, created_at DESC)',
+    );
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_alarm_logs_dismissed_at ON ${DbTables.alarmLogs}(dismissed_at DESC)',
     );
   }
 }
