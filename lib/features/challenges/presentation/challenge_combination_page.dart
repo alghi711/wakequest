@@ -7,6 +7,7 @@ import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
 import 'package:wakequest/features/challenges/presentation/challenge_runner_page.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/challenge_difficulty_selector.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/multi_challenge_picker.dart';
+import 'package:wakequest/features/challenges/presentation/widgets/selected_challenge_summary_card.dart';
 
 /// Dedicated Neo-Brutalist Pop page for building, ordering, tuning, and testing
 /// a multi-challenge combination chain attached to a WakeQuest alarm.
@@ -85,6 +86,10 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
     final idx = _draft.steps.lastIndexWhere((s) => s.type == type);
     if (idx == -1) return;
     _removeAt(idx);
+  }
+
+  void _clearAll() {
+    setState(() => _draft = _draft.copyWith(steps: const []));
   }
 
   void _applyPreset(ChallengeCombinationPreset preset) {
@@ -250,6 +255,15 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
                   onAddType: _addStep,
                   onRemoveLastOfType: _removeLastOfType,
                   onApplyPreset: _applyPreset,
+                ),
+                const SizedBox(height: 18),
+
+                // Selected challenges summary & counter card
+                SelectedChallengeSummaryCard(
+                  challenges: _draft.steps,
+                  maxSteps: _draft.maxSteps,
+                  onRemoveAt: _removeAt,
+                  onClearAll: _clearAll,
                 ),
                 const SizedBox(height: 18),
 

@@ -98,4 +98,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('combo-step-card-2')), findsNothing);
   });
+
+  testWidgets(
+      'SelectedChallengeSummaryCard displays live count, quick pill removal, and clear-all',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const ChallengeCombinationPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Daftar Terpilih (2/5)'), findsOneWidget);
+    expect(find.byKey(const Key('selected-summary-pill-0')), findsOneWidget);
+    expect(find.byKey(const Key('selected-summary-pill-1')), findsOneWidget);
+
+    // Quick remove via summary pill
+    await tester.ensureVisible(find.byKey(const Key('selected-summary-remove-0')));
+    await tester.tap(find.byKey(const Key('selected-summary-remove-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Daftar Terpilih (1/5)'), findsOneWidget);
+
+    // Clear all empties the selected list cleanly
+    await tester.ensureVisible(find.byKey(const Key('combo-clear-all-button')));
+    await tester.tap(find.byKey(const Key('combo-clear-all-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Daftar Terpilih (0/5)'), findsOneWidget);
+    expect(find.byKey(const Key('combo-empty-state')), findsOneWidget);
+  });
 }
