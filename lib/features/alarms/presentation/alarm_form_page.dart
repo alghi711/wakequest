@@ -35,6 +35,10 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
   late int _snoozeMax;
   late int _wakeupCheckDelayMin;
   late List<AlarmChallengeConfig> _challenges;
+  String? _daysError;
+  String? _labelError;
+
+  static const int _maxLabelLength = 60;
 
   @override
   void initState() {
@@ -127,8 +131,11 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
   void _toggleRepeat(bool enabled) {
     setState(() {
       _repeatEnabled = enabled;
-      if (enabled && _daysOfWeek.isEmpty) {
-        _daysOfWeek = [1, 2, 3, 4, 5];
+      if (!enabled) {
+        _daysError = null;
+      } else if (_daysOfWeek.isEmpty) {
+        _daysError =
+            'Pilih minimal 1 hari aktif untuk pengulangan mingguan, atau matikan sakelar untuk alarm sekali pakai.';
       }
     });
   }
@@ -137,6 +144,7 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
     setState(() {
       _daysOfWeek = List<int>.from(days)..sort();
       _repeatEnabled = repeat && _daysOfWeek.isNotEmpty;
+      _daysError = null;
     });
   }
 
@@ -145,7 +153,8 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
       if (_repeatEnabled && _daysOfWeek.contains(day)) {
         _daysOfWeek.remove(day);
         if (_daysOfWeek.isEmpty) {
-          _repeatEnabled = false;
+          _daysError =
+              'Pilih minimal 1 hari aktif untuk pengulangan mingguan, atau matikan sakelar untuk alarm sekali pakai.';
         }
       } else {
         if (!_daysOfWeek.contains(day)) {
@@ -153,11 +162,46 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
           _daysOfWeek.sort();
         }
         _repeatEnabled = true;
+        _daysError = null;
       }
     });
   }
 
+  bool _validateForm() {
+    String? daysError;
+    String? labelError;
+
+    if (_repeatEnabled && _daysOfWeek.isEmpty) {
+      daysError =
+          'Pilih minimal 1 hari aktif untuk pengulangan mingguan, atau matikan sakelar untuk alarm sekali pakai.';
+    }
+
+    if (_labelController.text.trim().length > _maxLabelLength) {
+      labelError = 'Label alarm maksimal $_maxLabelLength karakter.';
+    }
+
+    setState(() {
+      _daysError = daysError;
+      _labelError = labelError;
+    });
+
+    return daysError == null && labelError == null;
+  }
+
   void _save() {
+    if (!_validateForm()) {
+      final message = _daysError ?? _labelError ?? 'Periksa kembali input alarm.';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(message),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: WakeQuestColors.emergencyRed,
+          ),
+        );
+      return;
+    }
     Navigator.of(context).pop(_buildDraftAlarm());
   }
 
@@ -227,9 +271,18 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
                       key: const Key('alarm-form-label-field'),
                       controller: _labelController,
                       textInputAction: TextInputAction.done,
+                      onChanged: (value) {
+                        if (_labelError != null &&
+                            value.trim().length <= _maxLabelLength) {
+                          setState(() {
+                            _labelError = null;
+                          });
+                        }
+                      },
                       decoration: InputDecoration(
                         labelText: 'Label alarm',
                         hintText: 'Contoh: Bangun Pagi & Olahraga',
+                        errorText: _labelError,
                         filled: true,
                         fillColor:
                             WakeQuestColors.bgDark.withValues(alpha: 0.55),
@@ -258,6 +311,7 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
                       daysOfWeek: _daysOfWeek,
                       repeatEnabled: _repeatEnabled,
                       summaryText: draft.daysSummary,
+                      errorText: _daysError,
                       onToggleRepeat: _toggleRepeat,
                       onToggleDay: _toggleDay,
                       onApplyPreset: _applyDaysPreset,

@@ -105,4 +105,48 @@ void main() {
     expect(repo.alarms.first.daysOfWeek, [1, 2, 3, 4, 5]);
     expect(repo.alarms.first.repeatEnabled, isTrue);
   });
+
+  testWidgets(
+      'Blocks saving when weekly repeat is enabled with zero active days',
+      (WidgetTester tester) async {
+    final repo = MockAlarmRepository(initialAlarms: const []);
+    await tester.pumpWidget(
+      WakeQuestApp(
+        alarmRepository: repo,
+        permissionRepository: _grantedPermissions(),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('add-alarm-fab')));
+    await tester.pumpAndSettle();
+
+    // Enable repeat switch while no days are selected
+    final repeatSwitch = find.byKey(const Key('alarm-form-repeat-switch'));
+    await tester.ensureVisible(repeatSwitch);
+    await tester.tap(repeatSwitch);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('days-validation-error')), findsOneWidget);
+
+    // Try saving — should stay on form and not save
+    await tester.tap(find.byKey(const Key('alarm-form-save-button')));
+    await tester.pumpAndSettle();
+    expect(repo.alarms, isEmpty);
+    expect(find.text('Alarm Baru'), findsOneWidget);
+
+    // Select a day — error clears and save succeeds
+    final day2 = find.byKey(const Key('alarm-form-day-2'));
+    await tester.ensureVisible(day2);
+    await tester.tap(day2);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('days-validation-error')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('alarm-form-save-button')));
+    await tester.pumpAndSettle();
+
+    expect(repo.alarms.length, 1);
+    expect(repo.alarms.first.daysOfWeek, [2]);
+    expect(repo.alarms.first.repeatEnabled, isTrue);
+  });
 }

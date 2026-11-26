@@ -223,6 +223,7 @@ class ActiveDaysPicker extends StatelessWidget {
     required this.onToggleRepeat,
     required this.onToggleDay,
     required this.onApplyPreset,
+    this.errorText,
   });
 
   final List<int> daysOfWeek;
@@ -231,6 +232,7 @@ class ActiveDaysPicker extends StatelessWidget {
   final ValueChanged<bool> onToggleRepeat;
   final ValueChanged<int> onToggleDay;
   final void Function(List<int> days, bool repeat) onApplyPreset;
+  final String? errorText;
 
   bool _matchesDays(List<int> target) {
     if (!repeatEnabled) return target.isEmpty;
@@ -322,15 +324,67 @@ class ActiveDaysPicker extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        Text(
-          'Jadwal: $summaryText',
-          key: const Key('alarm-form-days-summary'),
-          style: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w500,
-            color: WakeQuestColors.accentSoft,
+        if (errorText != null)
+          Container(
+            key: const Key('days-validation-error'),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: WakeQuestColors.emergencyRed.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: WakeQuestColors.emergencyRed.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  size: 16,
+                  color: WakeQuestColors.emergencyRed,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    errorText!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: WakeQuestColors.emergencyRed,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          Row(
+            children: [
+              Icon(
+                repeatEnabled
+                    ? Icons.event_repeat_rounded
+                    : Icons.looks_one_rounded,
+                size: 15,
+                color: WakeQuestColors.accentSoft,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  repeatEnabled
+                      ? 'Jadwal: $summaryText'
+                      : 'Jadwal: Sekali saja pada waktu berikutnya',
+                  key: const Key('alarm-form-days-summary'),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: WakeQuestColors.accentSoft,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
       ],
     );
   }
