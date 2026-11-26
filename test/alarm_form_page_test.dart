@@ -149,4 +149,35 @@ void main() {
     expect(repo.alarms.first.daysOfWeek, [2]);
     expect(repo.alarms.first.repeatEnabled, isTrue);
   });
+
+  testWidgets('Selects quick label suggestion and toggles active-after-save',
+      (WidgetTester tester) async {
+    final repo = MockAlarmRepository(initialAlarms: const []);
+    await tester.pumpWidget(
+      WakeQuestApp(
+        alarmRepository: repo,
+        permissionRepository: _grantedPermissions(),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('add-alarm-fab')));
+    await tester.pumpAndSettle();
+
+    final suggestion = find.byKey(const Key('label-suggestion-Olahraga'));
+    await tester.ensureVisible(suggestion);
+    await tester.tap(suggestion);
+    await tester.pumpAndSettle();
+
+    final enabledSwitch = find.byKey(const Key('alarm-form-enabled-switch'));
+    await tester.ensureVisible(enabledSwitch);
+    await tester.tap(enabledSwitch);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('alarm-form-save-button')));
+    await tester.pumpAndSettle();
+
+    expect(repo.alarms.length, 1);
+    expect(repo.alarms.first.label, 'Olahraga');
+    expect(repo.alarms.first.enabled, isFalse);
+  });
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/features/alarms/presentation/widgets/label_and_repeat_section.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/time_and_days_picker.dart';
 
 class AlarmFormPage extends StatefulWidget {
@@ -262,61 +263,45 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
 
               // Section 2: Label & Schedule
               _FormSectionCard(
-                title: 'Label & Hari Aktif',
+                title: 'Label & Pengulangan',
                 icon: Icons.event_repeat_rounded,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextField(
-                      key: const Key('alarm-form-label-field'),
-                      controller: _labelController,
-                      textInputAction: TextInputAction.done,
-                      onChanged: (value) {
-                        if (_labelError != null &&
-                            value.trim().length <= _maxLabelLength) {
-                          setState(() {
-                            _labelError = null;
-                          });
-                        }
-                      },
-                      decoration: InputDecoration(
-                        labelText: 'Label alarm',
-                        hintText: 'Contoh: Bangun Pagi & Olahraga',
-                        errorText: _labelError,
-                        filled: true,
-                        fillColor:
-                            WakeQuestColors.bgDark.withValues(alpha: 0.55),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: WakeQuestColors.borderDark,
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: WakeQuestColors.borderDark,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: WakeQuestColors.accent,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    ActiveDaysPicker(
-                      daysOfWeek: _daysOfWeek,
-                      repeatEnabled: _repeatEnabled,
-                      summaryText: draft.daysSummary,
-                      errorText: _daysError,
-                      onToggleRepeat: _toggleRepeat,
-                      onToggleDay: _toggleDay,
-                      onApplyPreset: _applyDaysPreset,
-                    ),
-                  ],
+                child: LabelAndRepeatSection(
+                  labelController: _labelController,
+                  maxLabelLength: _maxLabelLength,
+                  labelError: _labelError,
+                  onLabelChanged: (value) {
+                    setState(() {
+                      if (_labelError != null &&
+                          value.trim().length <= _maxLabelLength) {
+                        _labelError = null;
+                      }
+                    });
+                  },
+                  onClearLabel: () {
+                    setState(() {
+                      _labelController.clear();
+                      _labelError = null;
+                    });
+                  },
+                  onSelectSuggestion: (suggestion) {
+                    setState(() {
+                      _labelController.text = suggestion;
+                      _labelError = null;
+                    });
+                  },
+                  daysOfWeek: _daysOfWeek,
+                  repeatEnabled: _repeatEnabled,
+                  summaryText: draft.daysSummary,
+                  daysError: _daysError,
+                  onToggleRepeat: _toggleRepeat,
+                  onToggleDay: _toggleDay,
+                  onApplyPreset: _applyDaysPreset,
+                  enabledAfterSave: _enabled,
+                  onToggleEnabledAfterSave: (val) {
+                    setState(() {
+                      _enabled = val;
+                    });
+                  },
                 ),
               ),
               const SizedBox(height: 14),
