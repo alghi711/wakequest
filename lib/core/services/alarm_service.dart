@@ -27,6 +27,30 @@ class SaveAlarmOutcome {
   final List<String> warnings;
 }
 
+class ToggleAlarmOutcome {
+  const ToggleAlarmOutcome({
+    required this.alarm,
+    required this.scheduleResult,
+    required this.statusMessage,
+  });
+
+  final Alarm alarm;
+  final ScheduleResult scheduleResult;
+  final String statusMessage;
+}
+
+class DeleteAlarmOutcome {
+  const DeleteAlarmOutcome({
+    required this.deleted,
+    this.deletedAlarm,
+    this.nextActiveAlarm,
+  });
+
+  final bool deleted;
+  final Alarm? deletedAlarm;
+  final Alarm? nextActiveAlarm;
+}
+
 class AlarmService {
   const AlarmService({
     required this.repository,
@@ -170,7 +194,87 @@ class AlarmService {
   Future<Alarm?> toggleAlarm(int id, bool enabled) =>
       repository.toggleAlarmAsync(id, enabled);
 
+  Future<ToggleAlarmOutcome?> toggleAlarmWithOutcome(
+    int id,
+    bool enabled, {
+    DateTime? reference,
+  }) async {
+    final existing = await repository.fetchAlarmById(id);
+    if (existing == null) return null;
+
+    final updated = await repository.toggleAlarmAsync(id, enabled);
+    if (updated == null) return null;
+
+    if (enabled) {
+      final schedule = await scheduler.scheduleAlarm(updated);
+      final countdown = updated.countdownText(reference);
+      final note = schedule.exact
+          ? 'Alarm "${updated.displayLabel}" aktif · $countdown'
+          : 'Alarm "${updated.displayLabel}" aktif (fallback sistem) · $countdown';
+      return ToggleAlarmOutcome(
+        alarm: updated,
+        scheduleResult: schedule,
+        statusMessage: note,
+      );
+    }
+
+    await scheduler.cancelAlarm(id);
+    return ToggleAlarmOutcome(
+      alarm: updated,
+      scheduleResult: const ScheduleResult(
+        scheduled: false,
+        exact: false,
+        fallbackReason: 'ALARM_DISABLED',
+      ),
+      statusMessage: 'Alarm "${updated.displayLabel}" dinonaktifkan',
+    );
+  }
+
   Future<bool> deleteAlarm(int id) => repository.deleteAlarmAsync(id);
+
+  Future<DeleteAlarmOutcome> deleteAlarmWithOutcome(
+    int id, {
+    DateTime? reference,
+  }) async {
+    final snapshot = await repository.fetchAlarmById(id);
+    if (snapshot == null) {
+      return const DeleteAlarmOutcome(deleted: false);
+    }
+
+    final deleted = await repository.deleteAlarmAsync(id);
+    if (!deleted) {
+      return const DeleteAlarmOutcome(deleted: false);
+    }
+
+    await scheduler.cancelAlarm(id);
+    final nextActive = await repository.fetchNextActiveAlarm(reference);
+    return DeleteAlarmOutcome(
+      deleted: true,
+      deletedAlarm: snapshot,
+      nextActiveAlarm: nextActive,
+    );
+  }
+
+  Future<SaveAlarmOutcome?> duplicateAlarm(int id) async {
+    final existing = await repository.fetchAlarmById(id);
+    if (existing == null) return null;
+
+    final copyLabel = existing.label.trim().isEmpty
+        ? 'Salinan Alarm'
+        : '${existing.label.trim()} (Salinan)';
+    final trimmed = copyLabel.length > maxLabelLength
+        ? copyLabel.substring(0, maxLabelLength)
+        : copyLabel;
+
+    return saveAlarm(
+      existing.copyWith(
+        id: 0,
+        label: trimmed,
+        quickAlarm: false,
+        enabled: true,
+      ),
+    );
+  }
 
   Future<void> restoreAlarm(Alarm alarm) => repository.restoreAlarmAsync(alarm);
 }

@@ -168,5 +168,66 @@ void main() {
         isTrue,
       );
     });
+
+    test('toggles, duplicates, deletes with snapshot, and restores alarm via service',
+        () async {
+      final now = DateTime(2026, 11, 26, 5, 0);
+      final saved = await service.saveAlarm(
+        Alarm(
+          id: 0,
+          label: 'Alarm Kerja',
+          hour: 6,
+          minute: 30,
+          enabled: true,
+          challenges: const [
+            AlarmChallengeConfig(
+              id: 0,
+              type: ChallengeType.math,
+              difficulty: ChallengeDifficulty.medium,
+              sequenceOrder: 1,
+            ),
+          ],
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      // Toggle off & back on
+      final off = await service.toggleAlarmWithOutcome(
+        saved.alarm.id,
+        false,
+        reference: now,
+      );
+      expect(off!.alarm.enabled, isFalse);
+      expect(off.statusMessage, contains('dinonaktifkan'));
+
+      final on = await service.toggleAlarmWithOutcome(
+        saved.alarm.id,
+        true,
+        reference: now,
+      );
+      expect(on!.alarm.enabled, isTrue);
+      expect(on.scheduleResult.scheduled, isTrue);
+
+      // Duplicate alarm
+      final duplicated = await service.duplicateAlarm(saved.alarm.id);
+      expect(duplicated, isNotNull);
+      expect(duplicated!.alarm.label, 'Alarm Kerja (Salinan)');
+      expect(duplicated.alarm.challenges.single.type, ChallengeType.math);
+
+      // Delete original -> returns snapshot + nextActiveAlarm (the duplicate)
+      final deleted = await service.deleteAlarmWithOutcome(
+        saved.alarm.id,
+        reference: now,
+      );
+      expect(deleted.deleted, isTrue);
+      expect(deleted.deletedAlarm?.id, saved.alarm.id);
+      expect(deleted.nextActiveAlarm?.id, duplicated.alarm.id);
+
+      // Restore deleted snapshot
+      await service.restoreAlarm(deleted.deletedAlarm!);
+      final restored = await service.loadAlarm(saved.alarm.id);
+      expect(restored?.label, 'Alarm Kerja');
+    });
   });
 }
