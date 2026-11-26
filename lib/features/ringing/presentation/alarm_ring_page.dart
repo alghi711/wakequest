@@ -6,6 +6,7 @@ import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/emergency_stop_control.dart';
+import 'package:wakequest/features/ringing/presentation/widgets/fullscreen_permission_fallback_card.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/gentle_wake_panel.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/smart_snooze_control.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/wakeup_check_dialog.dart';
@@ -34,11 +35,13 @@ class AlarmRingPage extends StatefulWidget {
     super.key,
     this.session,
     this.initialNow,
+    this.fullScreenIntentGranted = true,
     this.onStartChallenge,
     this.onDismissDirect,
     this.onSnooze,
     this.onEmergencyStop,
     this.onWakeUpCheckResult,
+    this.onRequestFullScreenPermission,
   });
 
   /// Active ringing session; defaults to [AlarmRingSession.mockSample] when omitted.
@@ -47,11 +50,16 @@ class AlarmRingPage extends StatefulWidget {
   /// Optional deterministic clock for widget tests.
   final DateTime? initialNow;
 
+  /// Whether Android 14+ full-screen intent permission is granted.
+  /// When `false`, displays the fallback high-priority notification banner.
+  final bool fullScreenIntentGranted;
+
   final ValueChanged<AlarmRingSession>? onStartChallenge;
   final ValueChanged<AlarmRingSession>? onDismissDirect;
   final ValueChanged<AlarmRingSession>? onSnooze;
   final ValueChanged<AlarmRingSession>? onEmergencyStop;
   final ValueChanged<WakeUpCheckOutcome>? onWakeUpCheckResult;
+  final VoidCallback? onRequestFullScreenPermission;
 
   @override
   State<AlarmRingPage> createState() => _AlarmRingPageState();
@@ -63,12 +71,15 @@ class _AlarmRingPageState extends State<AlarmRingPage> {
   Timer? _clockTimer;
   Timer? _gentleWakeTimer;
   bool _isRampPaused = false;
+  late bool _fullScreenGranted;
+  bool _fallbackDismissed = false;
 
   @override
   void initState() {
     super.initState();
     _now = widget.initialNow ?? DateTime.now();
     _session = widget.session ?? AlarmRingSession.mockSample(now: _now);
+    _fullScreenGranted = widget.fullScreenIntentGranted;
     if (widget.initialNow == null) {
       _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) {
@@ -105,6 +116,22 @@ class _AlarmRingPageState extends State<AlarmRingPage> {
 
   void _toggleRampPause() {
     setState(() => _isRampPaused = !_isRampPaused);
+  }
+
+  void _handleRequestFullScreenPermission() {
+    if (widget.onRequestFullScreenPermission != null) {
+      widget.onRequestFullScreenPermission!();
+    } else {
+      setState(() => _fullScreenGranted = true);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Izin layar penuh diaktifkan (simulasi).'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
   }
 
   Future<void> _openWakeUpCheckPreview() async {
@@ -227,6 +254,15 @@ class _AlarmRingPageState extends State<AlarmRingPage> {
                       ),
                     ],
                   ),
+                  if (!_fullScreenGranted && !_fallbackDismissed) ...[
+                    const SizedBox(height: 12),
+                    FullScreenPermissionFallbackCard(
+                      alarmLabel: alarm.displayLabel,
+                      formattedTime: AlarmRingSession.formatClockHm(_now),
+                      onOpenSettings: _handleRequestFullScreenPermission,
+                      onDismiss: () => setState(() => _fallbackDismissed = true),
+                    ),
+                  ],
                   const SizedBox(height: 16),
 
                   // Giant clock & alarm identity hero folder card

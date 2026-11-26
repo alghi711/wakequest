@@ -255,4 +255,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(outcomes.last, WakeUpCheckOutcome.timedOutReRing);
   });
+
+  testWidgets(
+      'Displays full-screen intent permission fallback banner when permission is missing',
+      (tester) async {
+    final fixedNow = DateTime(2026, 11, 26, 5, 30, 0);
+    var requestedSettings = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: AlarmRingPage(
+          initialNow: fixedNow,
+          fullScreenIntentGranted: false,
+          onRequestFullScreenPermission: () => requestedSettings = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('fullscreen-fallback-card')), findsOneWidget);
+    expect(
+      find.byKey(const Key('fullscreen-fallback-notification-preview')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('fullscreen-fallback-grant-button')));
+    await tester.pumpAndSettle();
+    expect(requestedSettings, isTrue);
+
+    await tester.tap(
+      find.byKey(const Key('fullscreen-fallback-dismiss-button')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('fullscreen-fallback-card')), findsNothing);
+  });
 }
