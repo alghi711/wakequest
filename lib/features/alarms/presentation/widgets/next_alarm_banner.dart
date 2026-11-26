@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm.dart';
 
 class NextAlarmBanner extends StatelessWidget {
@@ -30,204 +31,164 @@ class NextAlarmBanner extends StatelessWidget {
     final alarm = nextAlarm;
     final countdown = alarm?.countdown(now);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: const Key('next-alarm-card'),
-        onTap: alarm != null && onTapAlarm != null
-            ? () => onTapAlarm!(alarm)
-            : null,
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: alarm != null
-                  ? const [
-                      Color(0xFF23334F),
-                      Color(0xFF151F32),
-                    ]
-                  : const [
-                      Color(0xFF162033),
-                      Color(0xFF111827),
-                    ],
-            ),
-            border: Border.all(
-              color: alarm != null
-                  ? WakeQuestColors.accent.withValues(alpha: 0.4)
-                  : WakeQuestColors.borderDark,
-            ),
-            boxShadow: alarm != null
-                ? [
-                    BoxShadow(
-                      color: WakeQuestColors.accent.withValues(alpha: 0.08),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return BrutalFolderCard(
+      key: const Key('next-alarm-card'),
+      tabColor: alarm != null
+          ? WakeQuestColors.popYellow
+          : WakeQuestColors.popGray,
+      tabLabel: alarm != null ? 'ALARM BERIKUTNYA' : 'NONAKTIF',
+      bodyColor: WakeQuestColors.card,
+      padding: const EdgeInsets.all(18),
+      onTap: alarm != null && onTapAlarm != null
+          ? () => onTapAlarm!(alarm)
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: alarm != null
-                          ? WakeQuestColors.accent.withValues(alpha: 0.18)
-                          : WakeQuestColors.surfaceElevatedDark,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          alarm != null
-                              ? Icons.notifications_active_rounded
-                              : Icons.notifications_off_rounded,
-                          size: 14,
-                          color: alarm != null
-                              ? WakeQuestColors.accentSoft
-                              : WakeQuestColors.textSecondaryDark,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          alarm != null
-                              ? 'Alarm Berikutnya'
-                              : 'Tidak Ada Alarm Aktif',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: alarm != null
-                                ? WakeQuestColors.accentSoft
-                                : WakeQuestColors.textSecondaryDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    _currentClock,
-                    key: const Key('live-clock-text'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: WakeQuestColors.textSecondaryDark,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
+              BrutalIconSquare(
+                icon: alarm != null
+                    ? Icons.notifications_active_rounded
+                    : Icons.notifications_off_rounded,
+                color: alarm != null
+                    ? WakeQuestColors.popYellow
+                    : WakeQuestColors.surfaceTint,
+                size: 40,
+                iconSize: 20,
               ),
-              const SizedBox(height: 16),
-              if (alarm != null && countdown != null) ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      alarm.formattedTime,
-                      key: const Key('next-alarm-time'),
+                      alarm != null
+                          ? 'Alarm Berikutnya'
+                          : 'Tidak Ada Alarm Aktif',
                       style: const TextStyle(
-                        fontSize: 44,
-                        fontWeight: FontWeight.w700,
-                        height: 1.0,
-                        letterSpacing: -1.5,
-                        color: WakeQuestColors.textPrimaryDark,
-                        fontFeatures: [FontFeature.tabularFigures()],
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: WakeQuestColors.ink,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${countdown.targetScheduleLabel(now)} · ${alarm.displayLabel}',
-                            key: const Key('next-alarm-schedule-label'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: WakeQuestColors.textPrimaryDark,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            countdown.detailedText,
-                            key: const Key('next-alarm-countdown-text'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                              color: WakeQuestColors.accentSoft,
-                            ),
-                          ),
-                        ],
+                    Text(
+                      '$activeCount aktif dari $totalCount alarm',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: WakeQuestColors.inkMuted,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                _CountdownSegments(countdown: countdown),
-                if (alarm.challenges.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final challenge in alarm.challenges)
-                        _NextChallengeChip(
-                          icon: challenge.type.icon,
-                          label: challenge.badgeLabel,
-                        ),
-                    ],
-                  ),
-                ],
-              ] else ...[
-                const Text(
-                  'Semua alarm sedang nonaktif',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: WakeQuestColors.textPrimaryDark,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Aktifkan salah satu alarm di bawah atau buat alarm baru agar kamu bangun tepat waktu.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: WakeQuestColors.textSecondaryDark,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _SummaryPill(
-                    icon: Icons.alarm_on_rounded,
-                    label: '$activeCount aktif dari $totalCount alarm',
-                  ),
-                  const _SummaryPill(
-                    icon: Icons.offline_bolt_rounded,
-                    label: 'Offline · Lokal',
-                  ),
-                ],
+              ),
+              BrutalTag(
+                key: const Key('live-clock-text'),
+                label: _currentClock,
+                color: WakeQuestColors.surfaceTint,
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 16),
+          if (alarm != null && countdown != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  alarm.formattedTime,
+                  key: const Key('next-alarm-time'),
+                  style: const TextStyle(
+                    fontSize: 44,
+                    fontWeight: FontWeight.w900,
+                    height: 0.98,
+                    letterSpacing: -1.8,
+                    color: WakeQuestColors.ink,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${countdown.targetScheduleLabel(now)} · ${alarm.displayLabel}',
+                        key: const Key('next-alarm-schedule-label'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: WakeQuestColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        countdown.detailedText,
+                        key: const Key('next-alarm-countdown-text'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: WakeQuestColors.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _CountdownSegments(countdown: countdown),
+            if (alarm.challenges.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final challenge in alarm.challenges)
+                    BrutalTag(
+                      icon: challenge.type.icon,
+                      label: challenge.badgeLabel,
+                      color: WakeQuestColors.popPurple.withValues(alpha: 0.22),
+                    ),
+                ],
+              ),
+            ],
+          ] else ...[
+            const Text(
+              'Semua alarm sedang nonaktif',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w900,
+                color: WakeQuestColors.ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Aktifkan salah satu alarm di bawah atau buat alarm baru agar kamu bangun tepat waktu.',
+              style: TextStyle(
+                fontSize: 13,
+                color: WakeQuestColors.inkMuted,
+                height: 1.4,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          const Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              BrutalTag(
+                icon: Icons.offline_bolt_rounded,
+                label: 'Offline · 100% Lokal',
+                color: WakeQuestColors.popLime,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -253,13 +214,11 @@ class _CountdownSegments extends StatelessWidget {
         for (var i = 0; i < segments.length; i++) ...[
           Expanded(
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
               decoration: BoxDecoration(
-                color: WakeQuestColors.bgDark.withValues(alpha: 0.52),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: WakeQuestColors.borderDark.withValues(alpha: 0.8),
-                ),
+                color: WakeQuestColors.canvas,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: WakeQuestColors.ink, width: 1.8),
               ),
               child: Column(
                 children: [
@@ -267,18 +226,17 @@ class _CountdownSegments extends StatelessWidget {
                     segments[i].$1,
                     style: const TextStyle(
                       fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: WakeQuestColors.textPrimaryDark,
+                      fontWeight: FontWeight.w900,
+                      color: WakeQuestColors.ink,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
-                  const SizedBox(height: 2),
                   Text(
                     segments[i].$2,
                     style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: WakeQuestColors.textSecondaryDark,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: WakeQuestColors.inkMuted,
                     ),
                   ),
                 ],
@@ -288,84 +246,6 @@ class _CountdownSegments extends StatelessWidget {
           if (i < segments.length - 1) const SizedBox(width: 8),
         ],
       ],
-    );
-  }
-}
-
-class _NextChallengeChip extends StatelessWidget {
-  const _NextChallengeChip({
-    required this.icon,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: WakeQuestColors.accent.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: WakeQuestColors.accent.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: WakeQuestColors.accentSoft),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: WakeQuestColors.accentSoft,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryPill extends StatelessWidget {
-  const _SummaryPill({
-    required this.icon,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: WakeQuestColors.bgDark.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: WakeQuestColors.borderDark.withValues(alpha: 0.7),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: WakeQuestColors.textSecondaryDark),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11.5,
-              color: WakeQuestColors.textSecondaryDark,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

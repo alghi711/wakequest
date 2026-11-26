@@ -55,7 +55,7 @@ void main() {
       ),
     );
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -480));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('alarm-card-1')));
@@ -238,7 +238,7 @@ void main() {
       ),
     );
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -480));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('alarm-card-1')));
     await tester.pumpAndSettle();
@@ -259,7 +259,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.getById(1), isNull);
-    expect(find.text('Daftar Alarm'), findsOneWidget);
+    expect(find.text('Koleksi Alarmku'), findsOneWidget);
 
     // Undo restores alarm
     await tester.tap(find.text('Urungkan'));

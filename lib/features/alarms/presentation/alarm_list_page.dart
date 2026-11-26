@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
@@ -89,19 +90,16 @@ class _AlarmListPageState extends State<AlarmListPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: WakeQuestColors.surfaceDark,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: WakeQuestColors.borderDark),
-        ),
         title: const Row(
           children: [
-            Icon(
-              Icons.delete_outline_rounded,
-              color: WakeQuestColors.emergencyRed,
+            BrutalIconSquare(
+              icon: Icons.delete_outline_rounded,
+              color: WakeQuestColors.popPink,
+              size: 36,
+              iconSize: 19,
             ),
             SizedBox(width: 10),
-            Text('Hapus alarm?'),
+            Expanded(child: Text('Hapus alarm?')),
           ],
         ),
         content: Column(
@@ -110,7 +108,7 @@ class _AlarmListPageState extends State<AlarmListPage> {
           children: [
             Text(
               'Alarm "${alarm.displayLabel}" pukul ${alarm.formattedTime} (${alarm.daysSummary}) akan dihapus dari daftar.',
-              style: const TextStyle(height: 1.4),
+              style: const TextStyle(height: 1.4, color: WakeQuestColors.ink),
             ),
             if (alarm.challenges.isNotEmpty) ...[
               const SizedBox(height: 10),
@@ -118,14 +116,14 @@ class _AlarmListPageState extends State<AlarmListPage> {
                 'Termasuk ${alarm.challenges.length} konfigurasi tantangan yang terpasang pada alarm ini.',
                 style: const TextStyle(
                   fontSize: 12.5,
-                  color: WakeQuestColors.textSecondaryDark,
+                  color: WakeQuestColors.inkMuted,
                 ),
               ),
             ],
           ],
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             key: const Key('cancel-delete-alarm-button'),
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Batal'),
@@ -133,8 +131,8 @@ class _AlarmListPageState extends State<AlarmListPage> {
           FilledButton(
             key: const Key('confirm-delete-alarm-button'),
             style: FilledButton.styleFrom(
-              backgroundColor: WakeQuestColors.emergencyRed,
-              foregroundColor: Colors.white,
+              backgroundColor: WakeQuestColors.popPink,
+              foregroundColor: WakeQuestColors.ink,
             ),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Hapus'),
@@ -221,255 +219,324 @@ class _AlarmListPageState extends State<AlarmListPage> {
         final showPermissionBanner =
             !_permissionBannerDismissed && !_permissionRepository.allGranted;
 
+        final onQuickAlarm = widget.onCreateQuickAlarm ??
+            () => _showNotWiredHint('Quick Alarm');
+        final onNewAlarm = widget.onCreateAlarm ??
+            () => _showNotWiredHint('Buat Alarm Baru');
+
         return Scaffold(
-          appBar: AppBar(
-            titleSpacing: 20,
-            title: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [
-                        WakeQuestColors.accent,
-                        WakeQuestColors.accentSoft,
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: const Icon(
-                    Icons.wb_twilight_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'WakeQuest',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    Text(
-                      'Daftar Alarm',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: WakeQuestColors.textSecondaryDark,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: 14),
-                child: OutlinedButton.icon(
-                  key: const Key('quick-alarm-button'),
-                  onPressed: widget.onCreateQuickAlarm ??
-                      () => _showNotWiredHint('Quick Alarm'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: WakeQuestColors.accentSoft,
-                    side: BorderSide(
-                      color: WakeQuestColors.accent.withValues(alpha: 0.45),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  icon: const Icon(Icons.bolt_rounded, size: 17),
-                  label: const Text(
-                    'Quick Alarm',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: CustomScrollView(
-                slivers: [
-                  if (showPermissionBanner)
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: CustomScrollView(
+                  slivers: [
+                    // Reference-style top utility row + bold editorial display title + Quick Action strip
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
                       sliver: SliverToBoxAdapter(
-                        child: PermissionBanner(
-                          repository: _permissionRepository,
-                          onDismiss: () {
-                            setState(() {
-                              _permissionBannerDismissed = true;
-                            });
-                          },
-                          onManagePermissions: widget.onManagePermissions,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                BrutalSquareActionButton(
+                                  icon: Icons.wb_twilight_rounded,
+                                  color: WakeQuestColors.popYellow,
+                                  tooltip: 'WakeQuest',
+                                  onTap: () {},
+                                ),
+                                const SizedBox(width: 10),
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'WakeQuest',
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -0.4,
+                                          color: WakeQuestColors.ink,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Daftar Alarm',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: WakeQuestColors.inkMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                BrutalSquareActionButton(
+                                  key: const Key('quick-alarm-button'),
+                                  icon: Icons.bolt_rounded,
+                                  color: WakeQuestColors.popLime,
+                                  tooltip: 'Quick Alarm',
+                                  onTap: onQuickAlarm,
+                                ),
+                                const SizedBox(width: 8),
+                                BrutalSquareActionButton(
+                                  key: const Key('add-alarm-fab'),
+                                  icon: Icons.add_rounded,
+                                  color: WakeQuestColors.popYellow,
+                                  tooltip: 'Alarm Baru',
+                                  onTap: onNewAlarm,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 18),
+                            const Text(
+                              'Bangun tepat.\nTanpa drama.',
+                              style: TextStyle(
+                                fontSize: 30,
+                                height: 1.08,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -1.1,
+                                color: WakeQuestColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            // Reference-style Quick Input Bar + Yellow [+] CTA
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: BrutalBox(
+                                    color: WakeQuestColors.card,
+                                    radius: 13,
+                                    shadowOffset: const Offset(3, 3),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
+                                    ),
+                                    onTap: onQuickAlarm,
+                                    child: const Row(
+                                      children: [
+                                        Icon(
+                                          Icons.bolt_rounded,
+                                          size: 18,
+                                          color: WakeQuestColors.ink,
+                                        ),
+                                        SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Bangunkan saya dalam 30 mnt...',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: WakeQuestColors.inkMuted,
+                                            ),
+                                          ),
+                                        ),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          size: 17,
+                                          color: WakeQuestColors.ink,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                BrutalBox(
+                                  color: WakeQuestColors.popYellow,
+                                  radius: 13,
+                                  shadowOffset: const Offset(3, 3),
+                                  onTap: onNewAlarm,
+                                  child: const SizedBox(
+                                    width: 48,
+                                    height: 46,
+                                    child: Icon(
+                                      Icons.add_alarm_rounded,
+                                      size: 22,
+                                      color: WakeQuestColors.ink,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                    sliver: SliverToBoxAdapter(
-                      child: NextAlarmBanner(
-                        nextAlarm: nextAlarm,
-                        activeCount: activeCount,
-                        totalCount: allAlarms.length,
-                        now: _now,
-                        onTapAlarm: (alarm) {
-                          if (widget.onEditAlarm != null) {
-                            widget.onEditAlarm!(alarm);
-                          } else {
-                            _showNotWiredHint('Edit Alarm');
-                          }
-                        },
+                    if (showPermissionBanner)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+                        sliver: SliverToBoxAdapter(
+                          child: PermissionBanner(
+                            repository: _permissionRepository,
+                            onDismiss: () {
+                              setState(() {
+                                _permissionBannerDismissed = true;
+                              });
+                            },
+                            onManagePermissions: widget.onManagePermissions,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  if (allAlarms.isNotEmpty)
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                      padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
                       sliver: SliverToBoxAdapter(
-                        child: AlarmListSummaryStrip(alarms: allAlarms),
+                        child: NextAlarmBanner(
+                          nextAlarm: nextAlarm,
+                          activeCount: activeCount,
+                          totalCount: allAlarms.length,
+                          now: _now,
+                          onTapAlarm: (alarm) {
+                            if (widget.onEditAlarm != null) {
+                              widget.onEditAlarm!(alarm);
+                            } else {
+                              _showNotWiredHint('Edit Alarm');
+                            }
+                          },
+                        ),
                       ),
                     ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-                    sliver: SliverToBoxAdapter(
-                      child: Row(
-                        children: [
-                          for (final filter in AlarmFilter.values) ...[
-                            ChoiceChip(
-                              key: Key('filter-${filter.name}'),
-                              label: Text(filter.label),
-                              selected: _selectedFilter == filter,
-                              onSelected: (_) {
-                                setState(() {
-                                  _selectedFilter = filter;
-                                });
-                              },
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                        ],
+                    if (allAlarms.isNotEmpty)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                        sliver: SliverToBoxAdapter(
+                          child: AlarmListSummaryStrip(alarms: allAlarms),
+                        ),
                       ),
-                    ),
-                  ),
-                  if (filteredAlarms.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: EmptyAlarmState(
-                        isFiltered: _selectedFilter != AlarmFilter.all,
-                        filterLabel: _selectedFilter.label,
-                        onResetFilter: () {
-                          setState(() {
-                            _selectedFilter = AlarmFilter.all;
-                          });
-                        },
-                        onCreateAlarm: widget.onCreateAlarm ??
-                            () => _showNotWiredHint('Buat Alarm Baru'),
-                        onCreateQuickAlarm: widget.onCreateQuickAlarm ??
-                            () => _showNotWiredHint('Quick Alarm'),
-                      ),
-                    )
-                  else
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-                      sliver: SliverList.separated(
-                        itemCount: filteredAlarms.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) {
-                          final alarm = filteredAlarms[index];
-                          return Dismissible(
-                            key: Key('alarm-dismissible-${alarm.id}'),
-                            direction: DismissDirection.endToStart,
-                            confirmDismiss: (_) =>
-                                _showDeleteConfirmDialog(alarm),
-                            onDismissed: (_) => _deleteAlarmWithUndo(alarm),
-                            background: Container(
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: 24),
-                              decoration: BoxDecoration(
-                                color: WakeQuestColors.emergencyRed
-                                    .withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: WakeQuestColors.emergencyRed
-                                      .withValues(alpha: 0.45),
+                      padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Koleksi Alarmku',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.3,
+                                color: WakeQuestColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final filter in AlarmFilter.values)
+                                  ChoiceChip(
+                                    key: Key('filter-${filter.name}'),
+                                    label: Text(filter.label),
+                                    selected: _selectedFilter == filter,
+                                    onSelected: (_) {
+                                      setState(() {
+                                        _selectedFilter = filter;
+                                      });
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (filteredAlarms.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: EmptyAlarmState(
+                          isFiltered: _selectedFilter != AlarmFilter.all,
+                          filterLabel: _selectedFilter.label,
+                          onResetFilter: () {
+                            setState(() {
+                              _selectedFilter = AlarmFilter.all;
+                            });
+                          },
+                          onCreateAlarm: onNewAlarm,
+                          onCreateQuickAlarm: onQuickAlarm,
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                        sliver: SliverList.separated(
+                          itemCount: filteredAlarms.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 16),
+                          itemBuilder: (context, index) {
+                            final alarm = filteredAlarms[index];
+                            return Dismissible(
+                              key: Key('alarm-dismissible-${alarm.id}'),
+                              direction: DismissDirection.endToStart,
+                              confirmDismiss: (_) =>
+                                  _showDeleteConfirmDialog(alarm),
+                              onDismissed: (_) => _deleteAlarmWithUndo(alarm),
+                              background: Padding(
+                                padding: const EdgeInsets.only(top: 22),
+                                child: BrutalBox(
+                                  color: WakeQuestColors.popPink,
+                                  radius: 16,
+                                  shadowOffset: const Offset(3, 3),
+                                  padding: const EdgeInsets.only(right: 22),
+                                  child: const Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.delete_outline_rounded,
+                                          color: WakeQuestColors.ink,
+                                        ),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          'Hapus',
+                                          style: TextStyle(
+                                            color: WakeQuestColors.ink,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.delete_outline_rounded,
-                                    color: WakeQuestColors.emergencyRed,
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Hapus',
-                                    style: TextStyle(
-                                      color: WakeQuestColors.emergencyRed,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            child: AlarmCard(
-                              key: Key('alarm-card-${alarm.id}'),
-                              alarm: alarm,
-                              now: _now,
-                              onToggle: (value) =>
-                                  _handleToggleAlarm(alarm, value),
-                              onTap: () {
-                                if (widget.onEditAlarm != null) {
-                                  widget.onEditAlarm!(alarm);
-                                } else {
-                                  _showNotWiredHint('Edit Alarm');
-                                }
-                              },
-                              onDuplicate: () {
-                                final copy =
-                                    widget.repository.duplicateAlarm(alarm.id);
-                                if (copy != null && mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Alarm diduplikat menjadi "${copy.displayLabel}"',
+                              child: AlarmCard(
+                                key: Key('alarm-card-${alarm.id}'),
+                                alarm: alarm,
+                                now: _now,
+                                onToggle: (value) =>
+                                    _handleToggleAlarm(alarm, value),
+                                onTap: () {
+                                  if (widget.onEditAlarm != null) {
+                                    widget.onEditAlarm!(alarm);
+                                  } else {
+                                    _showNotWiredHint('Edit Alarm');
+                                  }
+                                },
+                                onDuplicate: () {
+                                  final copy = widget.repository
+                                      .duplicateAlarm(alarm.id);
+                                  if (copy != null && mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Alarm diduplikat menjadi "${copy.displayLabel}"',
+                                        ),
+                                        behavior: SnackBarBehavior.floating,
                                       ),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                }
-                              },
-                              onDelete: () => _confirmDelete(alarm),
-                            ),
-                          );
-                        },
+                                    );
+                                  }
+                                },
+                                onDelete: () => _confirmDelete(alarm),
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ),
-          floatingActionButton: FloatingActionButton.extended(
-            key: const Key('add-alarm-fab'),
-            onPressed: widget.onCreateAlarm ??
-                () => _showNotWiredHint('Buat Alarm Baru'),
-            icon: const Icon(Icons.add_alarm_rounded),
-            label: const Text(
-              'Alarm Baru',
-              style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
         );

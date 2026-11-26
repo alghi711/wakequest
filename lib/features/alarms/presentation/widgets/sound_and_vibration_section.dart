@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm.dart';
 
 class BundledSoundOption {
@@ -146,10 +147,11 @@ class _SoundAndVibrationSectionState extends State<SoundAndVibrationSection> {
   Future<void> _openLocalAudioPicker() async {
     final pickedPath = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: WakeQuestColors.surfaceDark,
+      backgroundColor: WakeQuestColors.canvas,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: WakeQuestColors.ink, width: 2.2),
       ),
       builder: (context) => SafeArea(
         child: SingleChildScrollView(
@@ -160,10 +162,10 @@ class _SoundAndVibrationSectionState extends State<SoundAndVibrationSection> {
             children: [
               Center(
                 child: Container(
-                  width: 40,
-                  height: 4,
+                  width: 44,
+                  height: 5,
                   decoration: BoxDecoration(
-                    color: WakeQuestColors.borderDark,
+                    color: WakeQuestColors.ink,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -172,9 +174,9 @@ class _SoundAndVibrationSectionState extends State<SoundAndVibrationSection> {
               const Text(
                 'Pilih Audio Lokal (Simulasi)',
                 style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: WakeQuestColors.textPrimaryDark,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: WakeQuestColors.ink,
                 ),
               ),
               const SizedBox(height: 6),
@@ -182,28 +184,59 @@ class _SoundAndVibrationSectionState extends State<SoundAndVibrationSection> {
                 'Jika file audio kustom nanti dipindahkan atau dihapus, WakeQuest otomatis beralih ke Sunrise Chime agar alarm tetap berbunyi.',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: WakeQuestColors.textSecondaryDark,
+                  color: WakeQuestColors.inkMuted,
                   height: 1.4,
                 ),
               ),
               const SizedBox(height: 14),
-              for (final path in SoundAndVibrationSection.stubLocalAudioFiles)
-                ListTile(
+              for (final path in SoundAndVibrationSection.stubLocalAudioFiles) ...[
+                BrutalBox(
                   key: Key('local-audio-${path.split('/').last}'),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                  leading: const Icon(
-                    Icons.audio_file_rounded,
-                    color: WakeQuestColors.accentSoft,
-                  ),
-                  title: Text(path.split('/').last),
-                  subtitle: Text(
-                    path,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5),
+                  color: WakeQuestColors.card,
+                  radius: 13,
+                  shadowOffset: const Offset(3, 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
                   ),
                   onTap: () => Navigator.of(context).pop(path),
+                  child: Row(
+                    children: [
+                      const BrutalIconSquare(
+                        icon: Icons.audio_file_rounded,
+                        color: WakeQuestColors.popYellow,
+                        size: 36,
+                        iconSize: 18,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              path.split('/').last,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: WakeQuestColors.ink,
+                              ),
+                            ),
+                            Text(
+                              path,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: WakeQuestColors.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(height: 8),
+              ],
             ],
           ),
         ),
@@ -231,33 +264,26 @@ class _SoundAndVibrationSectionState extends State<SoundAndVibrationSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Active Sound + Preview bar
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: WakeQuestColors.bgDark.withValues(alpha: 0.6),
+            color: _isPreviewPlaying
+                ? WakeQuestColors.popLime.withValues(alpha: 0.35)
+                : WakeQuestColors.canvas,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: _isPreviewPlaying
-                  ? WakeQuestColors.accent
-                  : WakeQuestColors.borderDark,
-            ),
+            border: Border.all(color: WakeQuestColors.ink, width: 2),
           ),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: WakeQuestColors.accent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  _isPreviewPlaying
-                      ? Icons.graphic_eq_rounded
-                      : Icons.music_note_rounded,
-                  color: WakeQuestColors.accentSoft,
-                ),
+              BrutalIconSquare(
+                icon: _isPreviewPlaying
+                    ? Icons.graphic_eq_rounded
+                    : Icons.music_note_rounded,
+                color: _isPreviewPlaying
+                    ? WakeQuestColors.popGreen
+                    : WakeQuestColors.popLime,
+                size: 40,
+                iconSize: 20,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -271,8 +297,8 @@ class _SoundAndVibrationSectionState extends State<SoundAndVibrationSection> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: WakeQuestColors.textPrimaryDark,
+                        fontWeight: FontWeight.w800,
+                        color: WakeQuestColors.ink,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -283,20 +309,27 @@ class _SoundAndVibrationSectionState extends State<SoundAndVibrationSection> {
                               ? 'Audio dari penyimpanan HP'
                               : 'Suara bawaan WakeQuest'),
                       key: const Key('sound-preview-status'),
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
-                        color: _isPreviewPlaying
-                            ? WakeQuestColors.accentSoft
-                            : WakeQuestColors.textSecondaryDark,
+                        fontWeight: FontWeight.w600,
+                        color: WakeQuestColors.inkMuted,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              FilledButton.tonalIcon(
+              FilledButton.icon(
                 key: const Key('sound-preview-button'),
                 onPressed: _toggleSoundPreview,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _isPreviewPlaying
+                      ? WakeQuestColors.popPink
+                      : WakeQuestColors.popYellow,
+                  foregroundColor: WakeQuestColors.ink,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
                 icon: Icon(
                   _isPreviewPlaying
                       ? Icons.stop_rounded
@@ -309,7 +342,6 @@ class _SoundAndVibrationSectionState extends State<SoundAndVibrationSection> {
           ),
         ),
         const SizedBox(height: 12),
-        // Bundled sound choices
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -326,10 +358,13 @@ class _SoundAndVibrationSectionState extends State<SoundAndVibrationSection> {
               ),
             ActionChip(
               key: const Key('sound-pick-file-button'),
+              backgroundColor: isFileSource
+                  ? WakeQuestColors.popPurple.withValues(alpha: 0.3)
+                  : WakeQuestColors.surfaceTint,
               avatar: const Icon(
                 Icons.folder_open_rounded,
                 size: 16,
-                color: WakeQuestColors.accentSoft,
+                color: WakeQuestColors.ink,
               ),
               label: Text(
                 isFileSource ? 'Ganti Audio HP' : 'Audio dari HP',
@@ -339,7 +374,6 @@ class _SoundAndVibrationSectionState extends State<SoundAndVibrationSection> {
           ],
         ),
         const Divider(height: 28),
-        // Vibration section
         Row(
           children: [
             const Expanded(
@@ -347,25 +381,27 @@ class _SoundAndVibrationSectionState extends State<SoundAndVibrationSection> {
                 'Pola Getaran',
                 style: TextStyle(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: WakeQuestColors.textPrimaryDark,
+                  fontWeight: FontWeight.w800,
+                  color: WakeQuestColors.ink,
                 ),
               ),
             ),
-            TextButton.icon(
+            OutlinedButton.icon(
               key: const Key('vibration-preview-button'),
               onPressed:
                   widget.vibrationPattern == 'OFF' ? null : _testVibration,
-              icon: Icon(
-                Icons.vibration_rounded,
-                size: 16,
-                color: _isTestingVibration
-                    ? WakeQuestColors.accentSoft
-                    : null,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: _isTestingVibration
+                    ? WakeQuestColors.popYellow
+                    : WakeQuestColors.card,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                minimumSize: const Size(0, 34),
               ),
+              icon: const Icon(Icons.vibration_rounded, size: 15),
               label: Text(
                 _isTestingVibration ? 'Bergetar...' : 'Tes Getar',
-                style: const TextStyle(fontSize: 12.5),
+                style: const TextStyle(fontSize: 12),
               ),
             ),
           ],

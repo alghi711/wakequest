@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 
 class ChallengeSequenceSection extends StatelessWidget {
@@ -11,6 +12,23 @@ class ChallengeSequenceSection extends StatelessWidget {
 
   final List<AlarmChallengeConfig> challenges;
   final ValueChanged<List<AlarmChallengeConfig>> onChanged;
+
+  static Color _colorForType(ChallengeType type) {
+    switch (type) {
+      case ChallengeType.math:
+        return WakeQuestColors.popYellow;
+      case ChallengeType.memory:
+        return WakeQuestColors.popPurple;
+      case ChallengeType.puzzle:
+        return WakeQuestColors.popLime;
+      case ChallengeType.typing:
+        return WakeQuestColors.popPeach;
+      case ChallengeType.qr:
+        return WakeQuestColors.popGreen;
+      case ChallengeType.photo:
+        return WakeQuestColors.popPink;
+    }
+  }
 
   List<AlarmChallengeConfig> _normalize(List<AlarmChallengeConfig> items) {
     return [
@@ -58,10 +76,11 @@ class ChallengeSequenceSection extends StatelessWidget {
   Future<void> _openAddChallengeSheet(BuildContext context) async {
     final picked = await showModalBottomSheet<ChallengeType>(
       context: context,
-      backgroundColor: WakeQuestColors.surfaceDark,
+      backgroundColor: WakeQuestColors.canvas,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: WakeQuestColors.ink, width: 2.2),
       ),
       builder: (context) => SafeArea(
         child: SingleChildScrollView(
@@ -72,10 +91,10 @@ class ChallengeSequenceSection extends StatelessWidget {
             children: [
               Center(
                 child: Container(
-                  width: 40,
-                  height: 4,
+                  width: 44,
+                  height: 5,
                   decoration: BoxDecoration(
-                    color: WakeQuestColors.borderDark,
+                    color: WakeQuestColors.ink,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -84,9 +103,9 @@ class ChallengeSequenceSection extends StatelessWidget {
               const Text(
                 'Tambah Tantangan Bangun',
                 style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: WakeQuestColors.textPrimaryDark,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: WakeQuestColors.ink,
                 ),
               ),
               const SizedBox(height: 6),
@@ -94,7 +113,7 @@ class ChallengeSequenceSection extends StatelessWidget {
                 'Kamu bisa menggabungkan beberapa tantangan berurutan. Emergency Stop tetap selalu tersedia di layar alarm.',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: WakeQuestColors.textSecondaryDark,
+                  color: WakeQuestColors.inkMuted,
                   height: 1.4,
                 ),
               ),
@@ -102,6 +121,7 @@ class ChallengeSequenceSection extends StatelessWidget {
               for (final type in ChallengeType.values) ...[
                 _ChallengePickerOptionTile(
                   type: type,
+                  color: _colorForType(type),
                   alreadyCount: challenges.where((c) => c.type == type).length,
                   onTap: () => Navigator.of(context).pop(type),
                 ),
@@ -129,15 +149,15 @@ class ChallengeSequenceSection extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: WakeQuestColors.bgDark.withValues(alpha: 0.5),
+              color: WakeQuestColors.canvas,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: WakeQuestColors.borderDark),
+              border: Border.all(color: WakeQuestColors.ink, width: 1.8),
             ),
             child: const Text(
               'Belum ada tantangan. Alarm akan langsung berhenti saat dimatikan. Tambahkan 1 atau beberapa tantangan berurutan.',
               style: TextStyle(
                 fontSize: 12.5,
-                color: WakeQuestColors.textSecondaryDark,
+                color: WakeQuestColors.inkMuted,
                 height: 1.4,
               ),
             ),
@@ -149,7 +169,8 @@ class ChallengeSequenceSection extends StatelessWidget {
                 : '${challenges.length} tantangan dijalankan berurutan:',
             style: const TextStyle(
               fontSize: 12.5,
-              color: WakeQuestColors.textSecondaryDark,
+              fontWeight: FontWeight.w700,
+              color: WakeQuestColors.inkMuted,
             ),
           ),
           const SizedBox(height: 10),
@@ -158,6 +179,7 @@ class ChallengeSequenceSection extends StatelessWidget {
               index: i,
               total: challenges.length,
               item: challenges[i],
+              badgeColor: _colorForType(challenges[i].type),
               onMoveUp: i > 0 ? () => _move(i, -1) : null,
               onMoveDown: i < challenges.length - 1 ? () => _move(i, 1) : null,
               onRemove: () => _removeAt(i),
@@ -173,21 +195,15 @@ class ChallengeSequenceSection extends StatelessWidget {
             key: const Key('add-challenge-button'),
             onPressed: () => _openAddChallengeSheet(context),
             style: OutlinedButton.styleFrom(
-              foregroundColor: WakeQuestColors.accentSoft,
-              side: BorderSide(
-                color: WakeQuestColors.accent.withValues(alpha: 0.45),
-              ),
+              backgroundColor: WakeQuestColors.surfaceTint,
               padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
             ),
             icon: const Icon(Icons.add_rounded, size: 18),
             label: Text(
               challenges.isEmpty
                   ? 'Tambah Tantangan'
                   : 'Tambah Tantangan Berikutnya',
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
         ),
@@ -201,6 +217,7 @@ class _ChallengeSequenceCard extends StatelessWidget {
     required this.index,
     required this.total,
     required this.item,
+    required this.badgeColor,
     required this.onMoveUp,
     required this.onMoveDown,
     required this.onRemove,
@@ -210,6 +227,7 @@ class _ChallengeSequenceCard extends StatelessWidget {
   final int index;
   final int total;
   final AlarmChallengeConfig item;
+  final Color badgeColor;
   final VoidCallback? onMoveUp;
   final VoidCallback? onMoveDown;
   final VoidCallback onRemove;
@@ -221,51 +239,53 @@ class _ChallengeSequenceCard extends StatelessWidget {
       key: Key('challenge-step-$index'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: WakeQuestColors.bgDark.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: WakeQuestColors.accent.withValues(alpha: 0.3),
-        ),
+        color: WakeQuestColors.canvas,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: WakeQuestColors.ink, width: 2),
+        boxShadow: const [
+          BoxShadow(
+            color: WakeQuestColors.ink,
+            offset: Offset(3, 3),
+            blurRadius: 0,
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 26,
-                height: 26,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: WakeQuestColors.accent.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '${index + 1}',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: WakeQuestColors.accentSoft,
-                  ),
-                ),
+              BrutalIconSquare(
+                icon: item.type.icon,
+                color: badgeColor,
+                size: 36,
+                iconSize: 18,
               ),
               const SizedBox(width: 10),
-              Icon(
-                item.type.icon,
-                size: 18,
-                color: WakeQuestColors.accentSoft,
-              ),
-              const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  item.type.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: WakeQuestColors.textPrimaryDark,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '#${index + 1} · ${item.type.title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: WakeQuestColors.ink,
+                      ),
+                    ),
+                    Text(
+                      item.type.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: WakeQuestColors.inkMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (total > 1) ...[
@@ -292,18 +312,10 @@ class _ChallengeSequenceCard extends StatelessWidget {
                 icon: const Icon(
                   Icons.close_rounded,
                   size: 18,
-                  color: WakeQuestColors.emergencyRed,
+                  color: WakeQuestColors.popPink,
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            item.type.description,
-            style: const TextStyle(
-              fontSize: 12,
-              color: WakeQuestColors.textSecondaryDark,
-            ),
           ),
           if (item.type.supportsDifficulty) ...[
             const SizedBox(height: 10),
@@ -330,88 +342,75 @@ class _ChallengeSequenceCard extends StatelessWidget {
 class _ChallengePickerOptionTile extends StatelessWidget {
   const _ChallengePickerOptionTile({
     required this.type,
+    required this.color,
     required this.alreadyCount,
     required this.onTap,
   });
 
   final ChallengeType type;
+  final Color color;
   final int alreadyCount;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: WakeQuestColors.bgDark.withValues(alpha: 0.55),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        key: Key('pick-challenge-${type.name}'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: WakeQuestColors.borderDark),
+    return BrutalBox(
+      key: Key('pick-challenge-${type.name}'),
+      color: WakeQuestColors.card,
+      radius: 14,
+      shadowOffset: const Offset(3, 3),
+      padding: const EdgeInsets.all(12),
+      onTap: onTap,
+      child: Row(
+        children: [
+          BrutalIconSquare(
+            icon: type.icon,
+            color: color,
+            size: 40,
+            iconSize: 20,
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: WakeQuestColors.accent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(type.icon, color: WakeQuestColors.accentSoft),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            type.title,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: WakeQuestColors.textPrimaryDark,
-                            ),
-                          ),
+                    Flexible(
+                      child: Text(
+                        type.title,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: WakeQuestColors.ink,
                         ),
-                        if (alreadyCount > 0) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            '($alreadyCount dipilih)',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: WakeQuestColors.accentSoft,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      type.description,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: WakeQuestColors.textSecondaryDark,
                       ),
                     ),
+                    if (alreadyCount > 0) ...[
+                      const SizedBox(width: 6),
+                      BrutalTag(
+                        label: '$alreadyCount×',
+                        color: WakeQuestColors.popYellow,
+                      ),
+                    ],
                   ],
                 ),
-              ),
-              const Icon(
-                Icons.add_circle_outline_rounded,
-                color: WakeQuestColors.accentSoft,
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  type.description,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: WakeQuestColors.inkMuted,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          const Icon(
+            Icons.add_circle_rounded,
+            color: WakeQuestColors.ink,
+          ),
+        ],
       ),
     );
   }

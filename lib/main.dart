@@ -31,7 +31,7 @@ class WakeQuestApp extends StatelessWidget {
     return MaterialApp(
       title: 'WakeQuest — Smart Alarm',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme,
       home: _WakeQuestHome(
         alarmRepository: alarmRepository,
         permissionRepository: permissionRepository,

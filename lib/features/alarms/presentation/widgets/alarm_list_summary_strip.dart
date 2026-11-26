@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm.dart';
 
 class AlarmListSummaryStrip extends StatelessWidget {
@@ -17,7 +18,10 @@ class AlarmListSummaryStrip extends StatelessWidget {
     return raw > 720 ? 1440 - raw : raw;
   }
 
-  static bool hasNearbyActiveAlarms(List<Alarm> alarms, {int thresholdMin = 10}) {
+  static bool hasNearbyActiveAlarms(
+    List<Alarm> alarms, {
+    int thresholdMin = 10,
+  }) {
     final active = alarms.where((a) => a.enabled).toList(growable: false);
     for (var i = 0; i < active.length; i++) {
       for (var j = i + 1; j < active.length; j++) {
@@ -51,7 +55,7 @@ class AlarmListSummaryStrip extends StatelessWidget {
                 icon: Icons.alarm_on_rounded,
                 label: 'Aktif',
                 value: '$activeCount/$total',
-                accent: WakeQuestColors.accentSoft,
+                badgeColor: WakeQuestColors.popGreen,
               ),
             ),
             const SizedBox(width: 8),
@@ -60,7 +64,7 @@ class AlarmListSummaryStrip extends StatelessWidget {
                 icon: Icons.psychology_alt_rounded,
                 label: 'Tantangan',
                 value: '$withChallenges',
-                accent: WakeQuestColors.infoBlue,
+                badgeColor: WakeQuestColors.popPurple,
               ),
             ),
             const SizedBox(width: 8),
@@ -69,30 +73,25 @@ class AlarmListSummaryStrip extends StatelessWidget {
                 icon: Icons.repeat_rounded,
                 label: 'Berulang',
                 value: '$repeatingCount',
-                accent: WakeQuestColors.successGreen,
+                badgeColor: WakeQuestColors.popLime,
               ),
             ),
           ],
         ),
         if (hasNearby) ...[
-          const SizedBox(height: 8),
-          Container(
+          const SizedBox(height: 10),
+          BrutalBox(
             key: const Key('nearby-alarms-warning'),
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: WakeQuestColors.warningAmber.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: WakeQuestColors.warningAmber.withValues(alpha: 0.35),
-              ),
-            ),
+            color: WakeQuestColors.popPeach,
+            radius: 12,
+            shadowOffset: const Offset(3, 3),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             child: const Row(
               children: [
                 Icon(
                   Icons.info_outline_rounded,
-                  size: 15,
-                  color: WakeQuestColors.warningAmber,
+                  size: 16,
+                  color: WakeQuestColors.ink,
                 ),
                 SizedBox(width: 8),
                 Expanded(
@@ -100,7 +99,8 @@ class AlarmListSummaryStrip extends StatelessWidget {
                     'Ada beberapa alarm aktif berdekatan (≤ 10 menit). WakeQuest tetap menanganinya berurutan.',
                     style: TextStyle(
                       fontSize: 11.5,
-                      color: WakeQuestColors.textSecondaryDark,
+                      fontWeight: FontWeight.w700,
+                      color: WakeQuestColors.ink,
                     ),
                   ),
                 ),
@@ -118,26 +118,29 @@ class _SummaryMetricTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
-    required this.accent,
+    required this.badgeColor,
   });
 
   final IconData icon;
   final String label;
   final String value;
-  final Color accent;
+  final Color badgeColor;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: WakeQuestColors.surfaceDark,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: WakeQuestColors.borderDark),
-      ),
+    return BrutalBox(
+      color: WakeQuestColors.card,
+      radius: 13,
+      shadowOffset: const Offset(3, 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: accent),
+          BrutalIconSquare(
+            icon: icon,
+            color: badgeColor,
+            size: 30,
+            iconSize: 16,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -149,8 +152,8 @@ class _SummaryMetricTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: WakeQuestColors.textPrimaryDark,
+                    fontWeight: FontWeight.w900,
+                    color: WakeQuestColors.ink,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -159,8 +162,9 @@ class _SummaryMetricTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 11,
-                    color: WakeQuestColors.textSecondaryDark,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: WakeQuestColors.inkMuted,
                   ),
                 ),
               ],

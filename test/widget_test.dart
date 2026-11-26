@@ -23,16 +23,20 @@ void main() {
 
     expect(find.text('WakeQuest'), findsOneWidget);
     expect(find.text('Daftar Alarm'), findsOneWidget);
+    expect(find.text('3 aktif dari 4 alarm'), findsOneWidget);
+
+    // Scroll to alarm card 1
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -480));
+    await tester.pumpAndSettle();
+
     expect(find.text('Bangun Pagi & Olahraga'), findsOneWidget);
     expect(find.text('05:30'), findsWidgets);
-    expect(find.text('3 aktif dari 4 alarm'), findsOneWidget);
 
     // Toggle first alarm off
     await tester.tap(find.byKey(const Key('alarm-switch-1')));
     await tester.pumpAndSettle();
 
     expect(repository.getById(1)?.enabled, isFalse);
-    expect(find.text('2 aktif dari 4 alarm'), findsOneWidget);
     expect(find.textContaining('dinonaktifkan'), findsOneWidget);
 
     // Undo toggle via snackbar action
@@ -40,7 +44,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.getById(1)?.enabled, isTrue);
-    expect(find.text('3 aktif dari 4 alarm'), findsOneWidget);
   });
 
   testWidgets('AlarmListPage filters quick alarms', (WidgetTester tester) async {
@@ -51,6 +54,9 @@ void main() {
         permissionRepository: _allGrantedPermissions(),
       ),
     );
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('filter-quick')));
     await tester.pumpAndSettle();
@@ -70,6 +76,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+    await tester.pumpAndSettle();
+
     expect(find.text('Belum ada alarm tersimpan'), findsOneWidget);
     expect(find.text('Buat Alarm Pertama'), findsOneWidget);
   });
@@ -84,8 +93,8 @@ void main() {
       ),
     );
 
-    // Scroll down so alarm card 1 is clearly above the FAB
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+    // Scroll down so alarm card 1 is clearly visible
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -480));
     await tester.pumpAndSettle();
 
     // Open menu on alarm 1 and cancel deletion

@@ -48,13 +48,11 @@ class AlarmTimePickerCard extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
           decoration: BoxDecoration(
-            color: WakeQuestColors.bgDark.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: WakeQuestColors.accent.withValues(alpha: 0.35),
-            ),
+            color: WakeQuestColors.canvas,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: WakeQuestColors.ink, width: 2),
           ),
           child: Column(
             children: [
@@ -76,8 +74,8 @@ class AlarmTimePickerCard extends StatelessWidget {
                       ':',
                       style: TextStyle(
                         fontSize: 44,
-                        fontWeight: FontWeight.w700,
-                        color: WakeQuestColors.accentSoft,
+                        fontWeight: FontWeight.w900,
+                        color: WakeQuestColors.ink,
                       ),
                     ),
                   ),
@@ -92,7 +90,7 @@ class AlarmTimePickerCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               TextButton.icon(
                 key: const Key('alarm-form-time-button'),
                 onPressed: onOpenNativePicker,
@@ -100,7 +98,10 @@ class AlarmTimePickerCard extends StatelessWidget {
                 label: Text(
                   '$countdownLabel · Buka pemilih jam',
                   key: const Key('alarm-form-time-display'),
-                  style: const TextStyle(fontSize: 12.5),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -117,16 +118,15 @@ class AlarmTimePickerCard extends StatelessWidget {
                 key: Key(
                   'time-preset-${preset.$1.toString().padLeft(2, '0')}${preset.$2.toString().padLeft(2, '0')}',
                 ),
+                backgroundColor: hour == preset.$1 && minute == preset.$2
+                    ? WakeQuestColors.popYellow
+                    : WakeQuestColors.card,
                 label: Text(
                   '${preset.$1.toString().padLeft(2, '0')}:${preset.$2.toString().padLeft(2, '0')}',
-                  style: TextStyle(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    fontWeight: hour == preset.$1 && minute == preset.$2
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                    color: hour == preset.$1 && minute == preset.$2
-                        ? WakeQuestColors.accentSoft
-                        : WakeQuestColors.textPrimaryDark,
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                    fontWeight: FontWeight.w800,
+                    color: WakeQuestColors.ink,
                   ),
                 ),
                 onPressed: () => onChanged(preset.$1, preset.$2),
@@ -168,7 +168,7 @@ class _TimeSpinnerColumn extends StatelessWidget {
           icon: const Icon(
             Icons.keyboard_arrow_up_rounded,
             size: 30,
-            color: WakeQuestColors.textSecondaryDark,
+            color: WakeQuestColors.ink,
           ),
         ),
         Semantics(
@@ -183,17 +183,24 @@ class _TimeSpinnerColumn extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: WakeQuestColors.surfaceDark,
+                color: WakeQuestColors.popYellow,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: WakeQuestColors.borderDark),
+                border: Border.all(color: WakeQuestColors.ink, width: 2),
+                boxShadow: const [
+                  BoxShadow(
+                    color: WakeQuestColors.ink,
+                    offset: Offset(3, 3),
+                    blurRadius: 0,
+                  ),
+                ],
               ),
               child: Text(
                 value,
                 style: const TextStyle(
-                  fontSize: 44,
-                  fontWeight: FontWeight.w700,
-                  height: 1.05,
-                  color: WakeQuestColors.textPrimaryDark,
+                  fontSize: 42,
+                  fontWeight: FontWeight.w900,
+                  height: 1.02,
+                  color: WakeQuestColors.ink,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
@@ -207,14 +214,15 @@ class _TimeSpinnerColumn extends StatelessWidget {
           icon: const Icon(
             Icons.keyboard_arrow_down_rounded,
             size: 30,
-            color: WakeQuestColors.textSecondaryDark,
+            color: WakeQuestColors.ink,
           ),
         ),
         Text(
           label,
           style: const TextStyle(
             fontSize: 11,
-            color: WakeQuestColors.textSecondaryDark,
+            fontWeight: FontWeight.w800,
+            color: WakeQuestColors.inkMuted,
           ),
         ),
       ],
@@ -242,13 +250,6 @@ class ActiveDaysPicker extends StatelessWidget {
   final void Function(List<int> days, bool repeat) onApplyPreset;
   final String? errorText;
 
-  bool _matchesDays(List<int> target) {
-    if (!repeatEnabled) return target.isEmpty;
-    if (daysOfWeek.length != target.length) return false;
-    final set = daysOfWeek.toSet();
-    return target.every(set.contains);
-  }
-
   static const Map<int, String> _fullDayNames = {
     1: 'Senin',
     2: 'Selasa',
@@ -258,6 +259,13 @@ class ActiveDaysPicker extends StatelessWidget {
     6: 'Sabtu',
     7: 'Minggu',
   };
+
+  bool _matchesDays(List<int> target) {
+    if (!repeatEnabled) return target.isEmpty;
+    if (daysOfWeek.length != target.length) return false;
+    final set = daysOfWeek.toSet();
+    return target.every(set.contains);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -274,8 +282,8 @@ class ActiveDaysPicker extends StatelessWidget {
                     'Ulangi mingguan',
                     style: TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: WakeQuestColors.textPrimaryDark,
+                      fontWeight: FontWeight.w800,
+                      color: WakeQuestColors.ink,
                     ),
                   ),
                   SizedBox(height: 2),
@@ -283,7 +291,7 @@ class ActiveDaysPicker extends StatelessWidget {
                     'Pilih hari aktif atau biarkan nonaktif untuk sekali pakai',
                     style: TextStyle(
                       fontSize: 12,
-                      color: WakeQuestColors.textSecondaryDark,
+                      color: WakeQuestColors.inkMuted,
                     ),
                   ),
                 ],
@@ -352,11 +360,9 @@ class ActiveDaysPicker extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: WakeQuestColors.emergencyRed.withValues(alpha: 0.12),
+              color: WakeQuestColors.popPink.withValues(alpha: 0.22),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: WakeQuestColors.emergencyRed.withValues(alpha: 0.45),
-              ),
+              border: Border.all(color: WakeQuestColors.ink, width: 1.8),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,7 +370,7 @@ class ActiveDaysPicker extends StatelessWidget {
                 const Icon(
                   Icons.error_outline_rounded,
                   size: 16,
-                  color: WakeQuestColors.emergencyRed,
+                  color: WakeQuestColors.ink,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -372,8 +378,8 @@ class ActiveDaysPicker extends StatelessWidget {
                     errorText!,
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: WakeQuestColors.emergencyRed,
+                      fontWeight: FontWeight.w700,
+                      color: WakeQuestColors.ink,
                       height: 1.35,
                     ),
                   ),
@@ -389,7 +395,7 @@ class ActiveDaysPicker extends StatelessWidget {
                     ? Icons.event_repeat_rounded
                     : Icons.looks_one_rounded,
                 size: 15,
-                color: WakeQuestColors.accentSoft,
+                color: WakeQuestColors.ink,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -400,8 +406,8 @@ class ActiveDaysPicker extends StatelessWidget {
                   key: const Key('alarm-form-days-summary'),
                   style: const TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: WakeQuestColors.accentSoft,
+                    fontWeight: FontWeight.w700,
+                    color: WakeQuestColors.ink,
                   ),
                 ),
               ),
@@ -435,30 +441,36 @@ class _DayCircleButton extends StatelessWidget {
       label: semanticLabel,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(11),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          constraints: const BoxConstraints(minWidth: 42, minHeight: 44),
+          duration: const Duration(milliseconds: 140),
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 4),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            color: selected
-                ? WakeQuestColors.accent
-                : WakeQuestColors.bgDark.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(11),
+            color:
+                selected ? WakeQuestColors.popYellow : WakeQuestColors.canvas,
             border: Border.all(
-              color: selected
-                  ? WakeQuestColors.accentSoft
-                  : WakeQuestColors.borderDark,
+              color: WakeQuestColors.ink,
+              width: selected ? 2 : 1.5,
             ),
+            boxShadow: selected
+                ? const [
+                    BoxShadow(
+                      color: WakeQuestColors.ink,
+                      offset: Offset(2, 2),
+                      blurRadius: 0,
+                    ),
+                  ]
+                : null,
           ),
           child: Text(
             label,
             style: TextStyle(
               fontSize: 11.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color:
-                  selected ? Colors.white : WakeQuestColors.textSecondaryDark,
+              fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+              color: WakeQuestColors.ink,
             ),
           ),
         ),

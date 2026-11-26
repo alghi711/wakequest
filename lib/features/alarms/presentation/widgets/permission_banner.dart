@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
 
 class PermissionBanner extends StatelessWidget {
@@ -22,10 +23,11 @@ class PermissionBanner extends StatelessWidget {
 
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: WakeQuestColors.surfaceDark,
+      backgroundColor: WakeQuestColors.canvas,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: WakeQuestColors.ink, width: 2.2),
       ),
       builder: (context) => _PermissionSetupSheet(repository: repository),
     );
@@ -48,33 +50,23 @@ class PermissionBanner extends StatelessWidget {
         ? 'Izin Exact Alarm belum aktif — jadwal alarm memakai fallback perkiraan waktu Android. Aktifkan agar alarm berbunyi tepat waktu.'
         : 'Lengkapi izin layar penuh & hemat baterai agar alarm tetap andal saat layar terkunci.';
 
-    return Container(
+    return BrutalBox(
       key: const Key('permission-banner'),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: WakeQuestColors.warningAmber.withValues(alpha: 0.11),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: WakeQuestColors.warningAmber.withValues(alpha: 0.4),
-        ),
-      ),
+      color: WakeQuestColors.popPeach,
+      radius: 16,
+      shadowOffset: const Offset(4, 4),
+      padding: const EdgeInsets.all(15),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: WakeQuestColors.warningAmber.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.shield_outlined,
-                  size: 18,
-                  color: WakeQuestColors.warningAmber,
-                ),
+              const BrutalIconSquare(
+                icon: Icons.shield_outlined,
+                color: WakeQuestColors.popYellow,
+                size: 38,
+                iconSize: 20,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -85,17 +77,18 @@ class PermissionBanner extends StatelessWidget {
                       title,
                       style: const TextStyle(
                         fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: WakeQuestColors.textPrimaryDark,
+                        fontWeight: FontWeight.w900,
+                        color: WakeQuestColors.ink,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
                       subtitle,
                       style: const TextStyle(
-                        fontSize: 12.5,
-                        color: WakeQuestColors.textSecondaryDark,
-                        height: 1.38,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: WakeQuestColors.ink,
+                        height: 1.35,
                       ),
                     ),
                   ],
@@ -110,35 +103,20 @@ class PermissionBanner extends StatelessWidget {
                 icon: const Icon(
                   Icons.close_rounded,
                   size: 18,
-                  color: WakeQuestColors.textSecondaryDark,
+                  color: WakeQuestColors.ink,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
               for (final type in missing)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: WakeQuestColors.bgDark.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: WakeQuestColors.warningAmber.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Text(
-                    type.shortLabel,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: WakeQuestColors.warningAmber,
-                    ),
-                  ),
+                BrutalTag(
+                  label: type.shortLabel,
+                  color: WakeQuestColors.card,
                 ),
             ],
           ),
@@ -152,7 +130,8 @@ class PermissionBanner extends StatelessWidget {
                   'Nanti saja',
                   style: TextStyle(
                     fontSize: 12.5,
-                    color: WakeQuestColors.textSecondaryDark,
+                    fontWeight: FontWeight.w700,
+                    color: WakeQuestColors.ink,
                   ),
                 ),
               ),
@@ -161,14 +140,10 @@ class PermissionBanner extends StatelessWidget {
                 key: const Key('open-permission-sheet-button'),
                 onPressed: () => _openPermissionSheet(context),
                 style: FilledButton.styleFrom(
-                  backgroundColor: WakeQuestColors.warningAmber,
-                  foregroundColor: const Color(0xFF111827),
+                  backgroundColor: WakeQuestColors.card,
+                  foregroundColor: WakeQuestColors.ink,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  textStyle: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
                 ),
                 icon: const Icon(Icons.tune_rounded, size: 16),
                 label: const Text('Atur Izin'),
@@ -200,10 +175,10 @@ class _PermissionSetupSheet extends StatelessWidget {
               children: [
                 Center(
                   child: Container(
-                    width: 40,
-                    height: 4,
+                    width: 44,
+                    height: 5,
                     decoration: BoxDecoration(
-                      color: WakeQuestColors.borderDark,
+                      color: WakeQuestColors.ink,
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),
@@ -212,9 +187,9 @@ class _PermissionSetupSheet extends StatelessWidget {
                 const Text(
                   'Izin Keandalan Alarm Android',
                   style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: WakeQuestColors.textPrimaryDark,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    color: WakeQuestColors.ink,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -222,7 +197,7 @@ class _PermissionSetupSheet extends StatelessWidget {
                   'WakeQuest berjalan 100% lokal tanpa server. Izin berikut memastikan alarm tetap berbunyi saat layar terkunci atau aplikasi ditutup.',
                   style: TextStyle(
                     fontSize: 13,
-                    color: WakeQuestColors.textSecondaryDark,
+                    color: WakeQuestColors.inkMuted,
                     height: 1.4,
                   ),
                 ),
@@ -282,26 +257,23 @@ class _PermissionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return BrutalBox(
+      color: WakeQuestColors.card,
+      radius: 14,
+      shadowOffset: const Offset(3, 3),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: WakeQuestColors.bgDark.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: granted
-              ? WakeQuestColors.successGreen.withValues(alpha: 0.35)
-              : WakeQuestColors.borderDark,
-        ),
-      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            granted ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
-            size: 20,
+          BrutalIconSquare(
+            icon: granted
+                ? Icons.check_rounded
+                : Icons.warning_amber_rounded,
             color: granted
-                ? WakeQuestColors.successGreen
-                : WakeQuestColors.warningAmber,
+                ? WakeQuestColors.popGreen
+                : WakeQuestColors.popPeach,
+            size: 34,
+            iconSize: 18,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -312,8 +284,8 @@ class _PermissionRow extends StatelessWidget {
                   type.title,
                   style: const TextStyle(
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: WakeQuestColors.textPrimaryDark,
+                    fontWeight: FontWeight.w800,
+                    color: WakeQuestColors.ink,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -323,7 +295,7 @@ class _PermissionRow extends StatelessWidget {
                       : type.impactWhenDenied,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: WakeQuestColors.textSecondaryDark,
+                    color: WakeQuestColors.inkMuted,
                     height: 1.35,
                   ),
                 ),
@@ -332,21 +304,21 @@ class _PermissionRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           if (granted)
-            const Chip(
-              label: Text(
-                'Aktif',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: WakeQuestColors.successGreen,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+            const BrutalTag(
+              label: 'Aktif',
+              color: WakeQuestColors.popLime,
             )
           else
-            TextButton(
+            OutlinedButton(
               key: Key('grant-permission-${type.name}'),
               onPressed: () => onToggle(true),
-              child: const Text('Aktifkan'),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: WakeQuestColors.popYellow,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                minimumSize: const Size(0, 34),
+              ),
+              child: const Text('Aktifkan', style: TextStyle(fontSize: 12)),
             ),
         ],
       ),

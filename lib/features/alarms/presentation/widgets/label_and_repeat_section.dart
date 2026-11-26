@@ -58,6 +58,10 @@ class LabelAndRepeatSection extends StatelessWidget {
           controller: labelController,
           textInputAction: TextInputAction.done,
           onChanged: onLabelChanged,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            color: WakeQuestColors.ink,
+          ),
           decoration: InputDecoration(
             labelText: 'Label alarm',
             hintText: 'Contoh: Bangun Pagi & Olahraga',
@@ -65,7 +69,8 @@ class LabelAndRepeatSection extends StatelessWidget {
             helperText: '$currentLen/$maxLabelLength karakter',
             helperStyle: const TextStyle(
               fontSize: 11.5,
-              color: WakeQuestColors.textSecondaryDark,
+              fontWeight: FontWeight.w600,
+              color: WakeQuestColors.inkMuted,
             ),
             suffixIcon: labelController.text.isNotEmpty
                 ? IconButton(
@@ -76,18 +81,27 @@ class LabelAndRepeatSection extends StatelessWidget {
                   )
                 : null,
             filled: true,
-            fillColor: WakeQuestColors.bgDark.withValues(alpha: 0.55),
+            fillColor: WakeQuestColors.canvas,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: WakeQuestColors.borderDark),
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(
+                color: WakeQuestColors.ink,
+                width: 2,
+              ),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: WakeQuestColors.borderDark),
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(
+                color: WakeQuestColors.ink,
+                width: 2,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: WakeQuestColors.accent),
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(
+                color: WakeQuestColors.ink,
+                width: 2.5,
+              ),
             ),
           ),
         ),
@@ -99,9 +113,14 @@ class LabelAndRepeatSection extends StatelessWidget {
             for (final suggestion in _suggestions)
               ActionChip(
                 key: Key('label-suggestion-$suggestion'),
+                backgroundColor: WakeQuestColors.surfaceTint,
                 label: Text(
                   suggestion,
-                  style: const TextStyle(fontSize: 11.5),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: WakeQuestColors.ink,
+                  ),
                 ),
                 onPressed: () => onSelectSuggestion(suggestion),
               ),
@@ -128,8 +147,8 @@ class LabelAndRepeatSection extends StatelessWidget {
                     'Aktifkan alarm saat disimpan',
                     style: TextStyle(
                       fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: WakeQuestColors.textPrimaryDark,
+                      fontWeight: FontWeight.w800,
+                      color: WakeQuestColors.ink,
                     ),
                   ),
                   SizedBox(height: 2),
@@ -137,7 +156,7 @@ class LabelAndRepeatSection extends StatelessWidget {
                     'Matikan jika hanya ingin menyimpan sebagai draf',
                     style: TextStyle(
                       fontSize: 12,
-                      color: WakeQuestColors.textSecondaryDark,
+                      color: WakeQuestColors.inkMuted,
                     ),
                   ),
                 ],

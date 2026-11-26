@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/app/widgets/brutal_widgets.dart';
 
 class QuickDurationPreset {
   const QuickDurationPreset({
@@ -7,12 +8,14 @@ class QuickDurationPreset {
     required this.durationLabel,
     required this.scenarioLabel,
     required this.icon,
+    required this.accentColor,
   });
 
   final int minutes;
   final String durationLabel;
   final String scenarioLabel;
   final IconData icon;
+  final Color accentColor;
 }
 
 class QuickDurationPresetGrid extends StatelessWidget {
@@ -31,48 +34,56 @@ class QuickDurationPresetGrid extends StatelessWidget {
       durationLabel: '5 menit',
       scenarioLabel: 'Pengingat Cepat',
       icon: Icons.timer_outlined,
+      accentColor: WakeQuestColors.popYellow,
     ),
     QuickDurationPreset(
       minutes: 15,
       durationLabel: '15 menit',
       scenarioLabel: 'Istirahat Singkat',
       icon: Icons.coffee_rounded,
+      accentColor: WakeQuestColors.popLime,
     ),
     QuickDurationPreset(
       minutes: 20,
       durationLabel: '20 menit',
       scenarioLabel: 'Power Nap',
       icon: Icons.bedtime_outlined,
+      accentColor: WakeQuestColors.popGreen,
     ),
     QuickDurationPreset(
       minutes: 30,
       durationLabel: '30 menit',
       scenarioLabel: 'Tidur Siang',
       icon: Icons.nights_stay_outlined,
+      accentColor: WakeQuestColors.popPeach,
     ),
     QuickDurationPreset(
       minutes: 45,
       durationLabel: '45 menit',
       scenarioLabel: 'Sesi Fokus',
       icon: Icons.self_improvement_rounded,
+      accentColor: WakeQuestColors.popPurple,
     ),
     QuickDurationPreset(
       minutes: 60,
       durationLabel: '1 jam',
       scenarioLabel: 'Istirahat Penuh',
       icon: Icons.hourglass_bottom_rounded,
+      accentColor: WakeQuestColors.popPink,
     ),
     QuickDurationPreset(
       minutes: 90,
       durationLabel: '1 jam 30 menit',
       scenarioLabel: '1 Siklus Tidur',
       icon: Icons.hotel_rounded,
+      accentColor: WakeQuestColors.popSky,
     ),
     QuickDurationPreset(
       minutes: 120,
       durationLabel: '2 jam',
       scenarioLabel: 'Tidur Panjang',
       icon: Icons.snooze_rounded,
+      accentColor: WakeQuestColors.popYellow,
     ),
   ];
 
@@ -81,7 +92,7 @@ class QuickDurationPresetGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 420 ? 4 : 2;
-        const spacing = 8.0;
+        const spacing = 10.0;
         final itemWidth =
             (constraints.maxWidth - spacing * (columns - 1)) / columns;
 
@@ -125,76 +136,58 @@ class _PresetTile extends StatelessWidget {
       button: true,
       selected: selected,
       label: '${preset.durationLabel}, ${preset.scenarioLabel}',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-            decoration: BoxDecoration(
-              color: selected
-                  ? WakeQuestColors.infoBlue.withValues(alpha: 0.16)
-                  : WakeQuestColors.bgDark.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected
-                    ? WakeQuestColors.infoBlue
-                    : WakeQuestColors.borderDark,
-                width: selected ? 1.5 : 1,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: BrutalBox(
+        color: selected ? WakeQuestColors.popYellow : WakeQuestColors.card,
+        radius: 13,
+        shadowOffset: selected ? const Offset(4, 4) : const Offset(2.5, 2.5),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      preset.icon,
-                      size: 16,
-                      color: selected
-                          ? WakeQuestColors.infoBlue
-                          : WakeQuestColors.textSecondaryDark,
-                    ),
-                    const Spacer(),
-                    if (selected)
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        size: 15,
-                        color: WakeQuestColors.infoBlue,
-                      ),
-                  ],
+                BrutalIconSquare(
+                  icon: preset.icon,
+                  color: selected ? WakeQuestColors.card : preset.accentColor,
+                  size: 30,
+                  iconSize: 16,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  preset.durationLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: selected
-                        ? WakeQuestColors.textPrimaryDark
-                        : WakeQuestColors.textPrimaryDark.withValues(alpha: 0.9),
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                const Spacer(),
+                if (selected)
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 16,
+                    color: WakeQuestColors.ink,
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  preset.scenarioLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: selected
-                        ? WakeQuestColors.infoBlue
-                        : WakeQuestColors.textSecondaryDark,
-                  ),
-                ),
               ],
             ),
-          ),
+            const SizedBox(height: 8),
+            Text(
+              preset.durationLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: WakeQuestColors.ink,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              preset.scenarioLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: selected
+                    ? WakeQuestColors.ink
+                    : WakeQuestColors.inkMuted,
+              ),
+            ),
+          ],
         ),
       ),
     );

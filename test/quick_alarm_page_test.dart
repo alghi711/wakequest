@@ -78,7 +78,9 @@ void main() {
     expect(find.text('23:45 → Besok, 00:15'), findsOneWidget);
 
     // Add 1 hour via stepper -> 1 jam 30 menit => Besok, 01:15
-    await tester.tap(find.byKey(const Key('quick-hour-inc')));
+    final hourInc = find.byKey(const Key('quick-hour-inc'));
+    await tester.ensureVisible(hourInc);
+    await tester.tap(hourInc);
     await tester.pumpAndSettle();
     expect(
       tester
