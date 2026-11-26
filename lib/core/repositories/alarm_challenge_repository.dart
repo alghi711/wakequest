@@ -86,13 +86,42 @@ class ChallengeAttemptRecord {
   }
 }
 
+/// Abstract contract for managing per-alarm challenge settings across
+/// SQLite (Android) and in-memory mock (web preview / tests).
+abstract class AlarmChallengeSettingsRepository {
+  Future<List<ChallengeCatalogEntry>> fetchCatalog();
+  Future<List<AlarmChallengeConfig>> fetchForAlarm(int alarmId);
+  Future<List<AlarmChallengeConfig>> replaceForAlarm(
+    int alarmId,
+    List<AlarmChallengeConfig> configs,
+  );
+  Future<List<AlarmChallengeConfig>> addChallengeToAlarm(
+    int alarmId,
+    AlarmChallengeConfig config,
+  );
+  Future<List<AlarmChallengeConfig>> updateChallengeConfig(
+    int alarmId,
+    AlarmChallengeConfig updated,
+  );
+  Future<List<AlarmChallengeConfig>> removeChallengeFromAlarm(
+    int alarmId,
+    int alarmChallengeId,
+  );
+  Future<List<AlarmChallengeConfig>> reorderChallengesForAlarm(
+    int alarmId,
+    List<int> orderedAlarmChallengeIds,
+  );
+  Future<void> deleteForAlarm(int alarmId);
+}
+
 /// SQLite repository for alarm challenge catalog, per-alarm challenge settings,
 /// and challenge attempt logs.
-class SqliteAlarmChallengeRepository {
+class SqliteAlarmChallengeRepository implements AlarmChallengeSettingsRepository {
   const SqliteAlarmChallengeRepository({required this.database});
 
   final WakeQuestDatabase database;
 
+  @override
   Future<List<ChallengeCatalogEntry>> fetchCatalog() async {
     final db = await database.open();
     final rows = await db.query(DbTables.challenges, orderBy: 'id ASC');
@@ -120,6 +149,7 @@ class SqliteAlarmChallengeRepository {
     });
   }
 
+  @override
   Future<List<AlarmChallengeConfig>> fetchForAlarm(int alarmId) async {
     final db = await database.open();
     final rows = await db.rawQuery('''
@@ -162,6 +192,7 @@ class SqliteAlarmChallengeRepository {
 
   /// Atomically replaces all challenge configurations for [alarmId], normalizing
   /// `sequence_order` to `1..n` and respecting the `UNIQUE(alarm_id, sequence_order)` constraint.
+  @override
   Future<List<AlarmChallengeConfig>> replaceForAlarm(
     int alarmId,
     List<AlarmChallengeConfig> configs,
@@ -216,6 +247,68 @@ class SqliteAlarmChallengeRepository {
     return fetchForAlarm(alarmId);
   }
 
+  @override
+  Future<List<AlarmChallengeConfig>> addChallengeToAlarm(
+    int alarmId,
+    AlarmChallengeConfig config,
+  ) async {
+    final existing = await fetchForAlarm(alarmId);
+    return replaceForAlarm(alarmId, [...existing, config]);
+  }
+
+  @override
+  Future<List<AlarmChallengeConfig>> updateChallengeConfig(
+    int alarmId,
+    AlarmChallengeConfig updated,
+  ) async {
+    final existing = await fetchForAlarm(alarmId);
+    final next = existing.map((item) {
+      if (item.id == updated.id) {
+        return updated.copyWith(sequenceOrder: item.sequenceOrder);
+      }
+      return item;
+    }).toList(growable: false);
+    return replaceForAlarm(alarmId, next);
+  }
+
+  @override
+  Future<List<AlarmChallengeConfig>> removeChallengeFromAlarm(
+    int alarmId,
+    int alarmChallengeId,
+  ) async {
+    final existing = await fetchForAlarm(alarmId);
+    final next = existing
+        .where((item) => item.id != alarmChallengeId)
+        .toList(growable: false);
+    return replaceForAlarm(alarmId, next);
+  }
+
+  @override
+  Future<List<AlarmChallengeConfig>> reorderChallengesForAlarm(
+    int alarmId,
+    List<int> orderedAlarmChallengeIds,
+  ) async {
+    final existing = await fetchForAlarm(alarmId);
+    final byId = <int, AlarmChallengeConfig>{
+      for (final item in existing) item.id: item,
+    };
+    final reordered = <AlarmChallengeConfig>[];
+    for (final id in orderedAlarmChallengeIds) {
+      final found = byId.remove(id);
+      if (found != null) {
+        reordered.add(found);
+      }
+    }
+    // Preserve any remaining challenges in their original relative order
+    for (final item in existing) {
+      if (byId.containsKey(item.id)) {
+        reordered.add(item);
+      }
+    }
+    return replaceForAlarm(alarmId, reordered);
+  }
+
+  @override
   Future<void> deleteForAlarm(int alarmId) async {
     final db = await database.open();
     await db.delete(
