@@ -29,6 +29,7 @@ class AlarmRingFlowPage extends StatefulWidget {
     this.typingSentenceOverride,
     this.puzzleBoardOverride,
     this.onFlowCompleted,
+    this.onEmergencyStopTriggered,
     this.onStartMorningRoutine,
   });
 
@@ -42,6 +43,7 @@ class AlarmRingFlowPage extends StatefulWidget {
   final String? typingSentenceOverride;
   final List<int>? puzzleBoardOverride;
   final ValueChanged<AlarmCompletionSummary>? onFlowCompleted;
+  final ValueChanged<AlarmRingSession>? onEmergencyStopTriggered;
   final VoidCallback? onStartMorningRoutine;
 
   @override
@@ -95,6 +97,7 @@ class _AlarmRingFlowPageState extends State<AlarmRingFlowPage> {
   }
 
   void _handleEmergencyFromRing(AlarmRingSession stopped) {
+    widget.onEmergencyStopTriggered?.call(stopped);
     final summary = AlarmCompletionSummary(
       alarmLabel: stopped.alarm.displayLabel,
       dismissedAt: widget.initialNow ?? DateTime.now(),
@@ -112,6 +115,9 @@ class _AlarmRingFlowPageState extends State<AlarmRingFlowPage> {
       isSoundPlaying: false,
       isVibrating: false,
     );
+    if (result.emergencyStopped) {
+      widget.onEmergencyStopTriggered?.call(stopped);
+    }
     final summary = AlarmCompletionSummary(
       alarmLabel: stopped.alarm.displayLabel,
       dismissedAt: widget.initialNow ?? result.completedAt,
