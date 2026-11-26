@@ -2,25 +2,28 @@ import 'package:wakequest/core/database/database_schema.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/quick_alarm_request.dart';
 import 'package:wakequest/core/repositories/sqlite_alarm_repository.dart';
+import 'package:wakequest/core/services/quick_alarm_validation_service.dart';
 
 class QuickAlarmRepository {
-  const QuickAlarmRepository({required this.alarmRepository});
+  const QuickAlarmRepository({
+    required this.alarmRepository,
+    this.validator = const QuickAlarmValidationService(),
+  });
 
   final SqliteAlarmRepository alarmRepository;
+  final QuickAlarmValidationService validator;
 
   Future<QuickAlarmRecord> createQuickAlarm(
     QuickAlarmDraft draft, {
     DateTime? reference,
   }) async {
-    if (!draft.isValid) {
-      throw ArgumentError(
-        'Durasi Quick Alarm harus antara ${QuickAlarmDraft.minDurationMinutes} '
-        'hingga ${QuickAlarmDraft.maxDurationMinutes} menit.',
-      );
+    final now = reference ?? DateTime.now();
+    final validation = validator.validateDraft(draft, reference: now);
+    if (!validation.isValid) {
+      throw QuickAlarmValidationException(validation.errors);
     }
 
-    final now = reference ?? DateTime.now();
-    final targetTime = draft.computeTargetTime(now);
+    final targetTime = validation.estimatedTriggerAt!;
     final saved = await alarmRepository.createAlarmAsync(draft.toAlarm(now));
     return QuickAlarmRecord(alarm: saved, targetTime: targetTime);
   }

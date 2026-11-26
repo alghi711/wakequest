@@ -6,6 +6,7 @@ import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/core/models/quick_alarm_request.dart';
 import 'package:wakequest/core/repositories/quick_alarm_repository.dart';
 import 'package:wakequest/core/repositories/sqlite_alarm_repository.dart';
+import 'package:wakequest/core/services/quick_alarm_validation_service.dart';
 
 void main() {
   setUpAll(() {
@@ -78,14 +79,14 @@ void main() {
         () => quickRepo.createQuickAlarm(
           const QuickAlarmDraft(durationMinutes: 0),
         ),
-        throwsA(isA<ArgumentError>()),
+        throwsA(isA<QuickAlarmValidationException>()),
       );
 
       await expectLater(
         () => quickRepo.createQuickAlarm(
           const QuickAlarmDraft(durationMinutes: 1440),
         ),
-        throwsA(isA<ArgumentError>()),
+        throwsA(isA<QuickAlarmValidationException>()),
       );
     });
   });
