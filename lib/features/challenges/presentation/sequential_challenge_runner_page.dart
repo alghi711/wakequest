@@ -104,6 +104,18 @@ class _SequentialChallengeRunnerPageState
     }
   }
 
+  void _handleStepSkipped() {
+    final result = _controller.skipCurrentOptionalStep();
+    if (result != null) {
+      _elapsedTimer?.cancel();
+      if (widget.onFinished != null) {
+        widget.onFinished!(result);
+      } else if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(result);
+      }
+    }
+  }
+
   void _handleEmergencyStop() {
     _elapsedTimer?.cancel();
     final result = _controller.triggerEmergencyStop();
@@ -291,7 +303,7 @@ class _SequentialChallengeRunnerPageState
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  'Rangkaian: ${session.completedCount}/${session.totalCount} selesai',
+                                  'Rangkaian: ${session.resolvedCount}/${session.totalCount} selesai',
                                   key: const Key('seq-progress-label'),
                                   style: const TextStyle(
                                     fontSize: 12,
@@ -343,6 +355,7 @@ class _SequentialChallengeRunnerPageState
                                     index: i + 1,
                                     step: session.challenges[i],
                                     isDone: session.completedSteps.contains(i),
+                                    isSkipped: session.skippedSteps.contains(i),
                                     isCurrent: i == session.currentIndex &&
                                         !session.allCompleted,
                                     secondsTaken: _stepSeconds[i],
@@ -418,14 +431,25 @@ class _SequentialChallengeRunnerPageState
                               const SizedBox(height: 10),
                               Align(
                                 alignment: Alignment.centerRight,
-                                child: TextButton.icon(
+                                child: OutlinedButton.icon(
                                   key: const Key('seq-skip-optional-button'),
-                                  onPressed: _handleStepSolved,
+                                  onPressed: _handleStepSkipped,
                                   icon: const Icon(
                                     Icons.skip_next_rounded,
                                     size: 18,
                                   ),
                                   label: const Text('Lewati Tahap Opsional'),
+                                ),
+                              ),
+                            ] else ...[
+                              const SizedBox(height: 10),
+                              const Text(
+                                'Tahap wajib · Tidak bisa dilewati (gunakan Hentikan Darurat jika mendesak).',
+                                key: Key('seq-required-notice'),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: WakeQuestColors.inkMuted,
                                 ),
                               ),
                             ],
@@ -464,6 +488,7 @@ class _TimelineNodePill extends StatelessWidget {
     required this.index,
     required this.step,
     required this.isDone,
+    required this.isSkipped,
     required this.isCurrent,
     this.secondsTaken,
   });
@@ -471,6 +496,7 @@ class _TimelineNodePill extends StatelessWidget {
   final int index;
   final AlarmChallengeConfig step;
   final bool isDone;
+  final bool isSkipped;
   final bool isCurrent;
   final int? secondsTaken;
 
@@ -478,7 +504,11 @@ class _TimelineNodePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = isDone
         ? WakeQuestColors.popGreen
-        : (isCurrent ? WakeQuestColors.popYellow : WakeQuestColors.surfaceTint);
+        : (isSkipped
+            ? WakeQuestColors.popSky.withValues(alpha: 0.45)
+            : (isCurrent
+                ? WakeQuestColors.popYellow
+                : WakeQuestColors.surfaceTint));
 
     return Container(
       key: Key('seq-node-$index'),
@@ -494,15 +524,21 @@ class _TimelineNodePill extends StatelessWidget {
           Icon(
             isDone
                 ? Icons.check_rounded
-                : (isCurrent ? Icons.play_arrow_rounded : Icons.circle_outlined),
+                : (isSkipped
+                    ? Icons.skip_next_rounded
+                    : (isCurrent
+                        ? Icons.play_arrow_rounded
+                        : Icons.circle_outlined)),
             size: 13,
             color: WakeQuestColors.ink,
           ),
           const SizedBox(width: 4),
           Text(
-            isDone && secondsTaken != null
-                ? '$index. ${step.type.label} (${secondsTaken}s)'
-                : '$index. ${step.type.label}',
+            isSkipped
+                ? '$index. ${step.type.label} (Lewati)'
+                : (isDone && secondsTaken != null
+                    ? '$index. ${step.type.label} (${secondsTaken}s)'
+                    : '$index. ${step.type.label}'),
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,

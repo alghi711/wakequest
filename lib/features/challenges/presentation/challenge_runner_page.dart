@@ -67,6 +67,13 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
     }
   }
 
+  void _skipOptionalStep() {
+    final result = _controller.skipCurrentOptionalStep();
+    if (result != null) {
+      _finishWithResult(result);
+    }
+  }
+
   void _recordWrongAttempt(String feedback) {
     _controller.recordWrongAttempt(feedback);
   }
@@ -346,7 +353,7 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
                                   key: const Key(
                                     'challenge-skip-optional-button',
                                   ),
-                                  onPressed: _completeCurrentStep,
+                                  onPressed: _skipOptionalStep,
                                   icon: const Icon(
                                     Icons.skip_next_rounded,
                                     size: 18,

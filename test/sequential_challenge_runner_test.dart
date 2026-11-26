@@ -83,7 +83,55 @@ void main() {
 
     expect(finished, isNotNull);
     expect(finished!.allCompleted, isTrue);
-    expect(finished!.completedCount, 3);
+    expect(finished!.completedCount, 2);
+    expect(finished!.skippedCount, 1);
+    expect(finished!.steps[1].skipped, isTrue);
+    expect(finished!.steps[1].completed, isFalse);
     expect(finished!.emergencyStopped, isFalse);
+  });
+
+  testWidgets(
+      'SequentialChallengeRunnerPage blocks skip on required step while allowing Emergency Stop',
+      (tester) async {
+    ChallengeRunResult? finished;
+    const session = ChallengeRunSession(
+      alarmLabel: 'Alarm Wajib',
+      challenges: [
+        AlarmChallengeConfig(
+          id: 1,
+          type: ChallengeType.math,
+          difficulty: ChallengeDifficulty.medium,
+          sequenceOrder: 1,
+          isRequired: true,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: SequentialChallengeRunnerPage(
+          session: session,
+          autoTickElapsed: false,
+          onFinished: (r) => finished = r,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('seq-skip-optional-button')), findsNothing);
+    expect(find.byKey(const Key('seq-required-notice')), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('ring-emergency-stop-button')),
+    );
+    await tester.tap(find.byKey(const Key('ring-emergency-stop-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('emergency-stop-confirm-button')));
+    await tester.pumpAndSettle();
+
+    expect(finished, isNotNull);
+    expect(finished!.emergencyStopped, isTrue);
+    expect(finished!.completedCount, 0);
   });
 }

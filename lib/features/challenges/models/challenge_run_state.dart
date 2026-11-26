@@ -6,11 +6,13 @@ class ChallengeStepResult {
     required this.challenge,
     required this.completed,
     required this.attempts,
+    this.skipped = false,
   });
 
   final AlarmChallengeConfig challenge;
   final bool completed;
   final int attempts;
+  final bool skipped;
 }
 
 class ChallengeRunResult {
@@ -22,6 +24,7 @@ class ChallengeRunResult {
     required this.totalCount,
     required this.steps,
     required this.completedAt,
+    this.skippedCount = 0,
   });
 
   final bool allCompleted;
@@ -31,6 +34,7 @@ class ChallengeRunResult {
   final int totalCount;
   final List<ChallengeStepResult> steps;
   final DateTime completedAt;
+  final int skippedCount;
 }
 
 class ChallengeRunSession {
@@ -40,6 +44,7 @@ class ChallengeRunSession {
     this.currentIndex = 0,
     this.attemptsByStep = const <int, int>{},
     this.completedSteps = const <int>{},
+    this.skippedSteps = const <int>{},
   });
 
   final String alarmLabel;
@@ -47,6 +52,7 @@ class ChallengeRunSession {
   final int currentIndex;
   final Map<int, int> attemptsByStep;
   final Set<int> completedSteps;
+  final Set<int> skippedSteps;
 
   factory ChallengeRunSession.fromAlarm(Alarm alarm) {
     final sorted = List<AlarmChallengeConfig>.from(alarm.challenges)
@@ -94,11 +100,13 @@ class ChallengeRunSession {
 
   int get totalCount => challenges.length;
   int get completedCount => completedSteps.length;
+  int get skippedCount => skippedSteps.length;
+  int get resolvedCount => completedSteps.length + skippedSteps.length;
   bool get isLastStep => currentIndex >= challenges.length - 1;
   bool get allCompleted =>
-      challenges.isNotEmpty && completedSteps.length >= challenges.length;
+      challenges.isNotEmpty && resolvedCount >= challenges.length;
   double get progressFraction =>
-      challenges.isEmpty ? 1.0 : completedSteps.length / challenges.length;
+      challenges.isEmpty ? 1.0 : resolvedCount / challenges.length;
 
   AlarmChallengeConfig get currentChallenge =>
       challenges[currentIndex.clamp(0, challenges.length - 1)];
@@ -117,6 +125,7 @@ class ChallengeRunSession {
       currentIndex: currentIndex,
       attemptsByStep: Map<int, int>.unmodifiable(updated),
       completedSteps: completedSteps,
+      skippedSteps: skippedSteps,
     );
   }
 
@@ -133,6 +142,25 @@ class ChallengeRunSession {
       currentIndex: nextIndex,
       attemptsByStep: Map<int, int>.unmodifiable(updatedAttempts),
       completedSteps: Set<int>.unmodifiable(updatedCompleted),
+      skippedSteps: skippedSteps,
+    );
+  }
+
+  ChallengeRunSession markStepSkipped(int stepIndex) {
+    if (stepIndex < 0 || stepIndex >= challenges.length) return this;
+    if (challenges[stepIndex].isRequired) return this;
+
+    final updatedSkipped = Set<int>.from(skippedSteps)..add(stepIndex);
+    final nextIndex =
+        stepIndex + 1 < challenges.length ? stepIndex + 1 : stepIndex;
+
+    return ChallengeRunSession(
+      alarmLabel: alarmLabel,
+      challenges: challenges,
+      currentIndex: nextIndex,
+      attemptsByStep: attemptsByStep,
+      completedSteps: completedSteps,
+      skippedSteps: Set<int>.unmodifiable(updatedSkipped),
     );
   }
 
@@ -145,6 +173,7 @@ class ChallengeRunSession {
         ChallengeStepResult(
           challenge: challenges[i],
           completed: completedSteps.contains(i),
+          skipped: skippedSteps.contains(i),
           attempts: attemptsForStep(i),
         ),
     ];
@@ -153,6 +182,7 @@ class ChallengeRunSession {
       emergencyStopped: emergencyStopped,
       totalAttempts: totalAttempts,
       completedCount: completedCount,
+      skippedCount: skippedCount,
       totalCount: totalCount,
       steps: List<ChallengeStepResult>.unmodifiable(steps),
       completedAt: completedAt ?? DateTime.now(),

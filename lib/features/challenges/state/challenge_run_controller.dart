@@ -125,6 +125,32 @@ class ChallengeRunController extends ChangeNotifier {
     notifyListeners();
   }
 
+  ChallengeRunResult? skipCurrentOptionalStep({DateTime? now}) {
+    if (_finalResult != null) return _finalResult;
+    final idx = _session.currentIndex;
+    final active = _session.currentChallenge;
+    if (active.isRequired) return null;
+
+    final wasLast = _session.isLastStep;
+    final updated = _session.markStepSkipped(idx);
+    _session = updated;
+    _stepRetryEpoch = 0;
+    _feedbackKind = ChallengeFeedbackKind.info;
+    _statusMessage = wasLast
+        ? 'Tahap opsional dilewati. Rangkaian selesai!'
+        : 'Tahap ${idx + 1} (opsional) dilewati. Lanjut ke tahap berikutnya.';
+
+    if (updated.allCompleted) {
+      _finalResult = updated.toResult(
+        emergencyStopped: false,
+        completedAt: now,
+      );
+    }
+
+    notifyListeners();
+    return _finalResult;
+  }
+
   ChallengeRunResult triggerEmergencyStop({DateTime? now}) {
     _finalResult = _session.toResult(
       emergencyStopped: true,
