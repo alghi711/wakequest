@@ -158,4 +158,60 @@ void main() {
     expect(find.text('Volume saat ini: 80%'), findsOneWidget);
     expect(find.text('Batas Aman Tercapai'), findsOneWidget);
   });
+
+  testWidgets(
+      'SmartSnoozeControl decrements remaining slots and locks once snoozeMax is reached',
+      (tester) async {
+    final fixedNow = DateTime(2026, 11, 26, 6, 0, 0);
+    var snoozeCalls = 0;
+    final session = AlarmRingSession.fromAlarm(
+      Alarm(
+        id: 8,
+        label: 'Kuliah Pagi',
+        hour: 6,
+        minute: 0,
+        snoozeDurationMin: 5,
+        snoozeMax: 2,
+        createdAt: fixedNow,
+        updatedAt: fixedNow,
+      ),
+      now: fixedNow,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: AlarmRingPage(
+          session: session,
+          initialNow: fixedNow,
+          onSnooze: (_) => snoozeCalls++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('smart-snooze-control')), findsOneWidget);
+    expect(find.text('Sisa 2/2'), findsOneWidget);
+    expect(find.text('Berbunyi lagi pukul 06:05 (+5 mnt)'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('ring-snooze-button')));
+    await tester.tap(find.byKey(const Key('ring-snooze-button')));
+    await tester.pumpAndSettle();
+    expect(snoozeCalls, 1);
+    expect(find.text('Sisa 1/2'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('ring-snooze-button')));
+    await tester.pumpAndSettle();
+    expect(snoozeCalls, 2);
+    expect(find.text('Sisa 0/2'), findsOneWidget);
+    expect(
+      find.byKey(const Key('ring-snooze-exhausted-banner')),
+      findsOneWidget,
+    );
+
+    // Further tap is blocked because button is disabled
+    await tester.tap(find.byKey(const Key('ring-snooze-button')));
+    await tester.pumpAndSettle();
+    expect(snoozeCalls, 2);
+  });
 }

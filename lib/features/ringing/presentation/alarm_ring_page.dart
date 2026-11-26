@@ -7,6 +7,7 @@ import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/emergency_stop_control.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/gentle_wake_panel.dart';
+import 'package:wakequest/features/ringing/presentation/widgets/smart_snooze_control.dart';
 
 enum AlarmRingAction {
   startChallenge,
@@ -434,19 +435,13 @@ class _AlarmRingPageState extends State<AlarmRingPage> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Secondary action: Smart Snooze
-                  SizedBox(
-                    height: 50,
-                    child: OutlinedButton.icon(
-                      key: const Key('ring-snooze-button'),
-                      onPressed: _session.canSnooze ? _handleSnooze : null,
-                      icon: const Icon(Icons.snooze_rounded),
-                      label: Text(
-                        _session.canSnooze
-                            ? 'Tunda ${alarm.snoozeDurationMin} menit (Sisa ${_session.remainingSnoozes}/${alarm.snoozeMax})'
-                            : 'Batas Snooze Tercapai (${_session.snoozeUsed}/${alarm.snoozeMax})',
-                      ),
-                    ),
+                  // Secondary action: Bounded Smart Snooze
+                  SmartSnoozeControl(
+                    snoozeDurationMin: alarm.snoozeDurationMin,
+                    snoozeUsed: _session.snoozeUsed,
+                    snoozeMax: alarm.snoozeMax,
+                    now: _now,
+                    onSnooze: _handleSnooze,
                   ),
                   const SizedBox(height: 12),
 
