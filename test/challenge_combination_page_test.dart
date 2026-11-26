@@ -64,4 +64,38 @@ void main() {
     expect(saved![2].type, ChallengeType.memory);
     expect(saved![1].sequenceOrder, 2);
   });
+
+  testWidgets(
+      'MultiChallengePicker filters categories, applies presets, and supports decrement',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const ChallengeCombinationPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Filter to Physical challenges only -> QR & Photo visible, Math hidden in picker
+    await tester.ensureVisible(find.byKey(const Key('picker-filter-PHYSICAL')));
+    await tester.tap(find.byKey(const Key('picker-filter-PHYSICAL')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('combo-add-QR')), findsOneWidget);
+    expect(find.byKey(const Key('combo-add-MATH')), findsNothing);
+
+    // Apply Focus preset -> loads 3 steps (Math, Memory, Puzzle)
+    await tester.ensureVisible(find.byKey(const Key('combo-preset-focus')));
+    await tester.tap(find.byKey(const Key('combo-preset-focus')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('combo-step-card-2')), findsOneWidget);
+
+    // Switch back to All and decrement Math
+    await tester.ensureVisible(find.byKey(const Key('picker-filter-ALL')));
+    await tester.tap(find.byKey(const Key('picker-filter-ALL')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('combo-dec-MATH')));
+    await tester.tap(find.byKey(const Key('combo-dec-MATH')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('combo-step-card-2')), findsNothing);
+  });
 }

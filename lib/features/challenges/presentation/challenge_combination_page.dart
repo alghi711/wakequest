@@ -6,6 +6,7 @@ import 'package:wakequest/features/challenges/models/challenge_combination_draft
 import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
 import 'package:wakequest/features/challenges/presentation/challenge_runner_page.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/challenge_difficulty_selector.dart';
+import 'package:wakequest/features/challenges/presentation/widgets/multi_challenge_picker.dart';
 
 /// Dedicated Neo-Brutalist Pop page for building, ordering, tuning, and testing
 /// a multi-challenge combination chain attached to a WakeQuest alarm.
@@ -78,6 +79,20 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
   void _removeAt(int index) {
     final next = List<AlarmChallengeConfig>.from(_draft.steps)..removeAt(index);
     setState(() => _draft = _draft.copyWith(steps: next));
+  }
+
+  void _removeLastOfType(ChallengeType type) {
+    final idx = _draft.steps.lastIndexWhere((s) => s.type == type);
+    if (idx == -1) return;
+    _removeAt(idx);
+  }
+
+  void _applyPreset(ChallengeCombinationPreset preset) {
+    final fresh = [
+      for (final c in preset.challenges.take(_draft.maxSteps))
+        c.copyWith(id: _nextId++),
+    ];
+    setState(() => _draft = _draft.copyWith(steps: fresh));
   }
 
   void _moveStep(int index, int delta) {
@@ -228,33 +243,13 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
                 ),
                 const SizedBox(height: 18),
 
-                // Quick add strip
-                const Text(
-                  'Tambah Tantangan ke Rangkaian',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w900,
-                    color: WakeQuestColors.ink,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final type in ChallengeType.values)
-                      ActionChip(
-                        key: Key('combo-add-${type.code}'),
-                        avatar: Icon(
-                          type.icon,
-                          size: 16,
-                          color: WakeQuestColors.ink,
-                        ),
-                        label: Text('+ ${type.label}'),
-                        backgroundColor: _accentFor(type).withValues(alpha: 0.35),
-                        onPressed: () => _addStep(type),
-                      ),
-                  ],
+                // Multi-challenge picker with presets & category filters
+                MultiChallengePicker(
+                  selectedChallenges: _draft.steps,
+                  maxSteps: _draft.maxSteps,
+                  onAddType: _addStep,
+                  onRemoveLastOfType: _removeLastOfType,
+                  onApplyPreset: _applyPreset,
                 ),
                 const SizedBox(height: 18),
 
