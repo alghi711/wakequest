@@ -6,6 +6,7 @@ import 'package:wakequest/core/database/database_schema.dart';
 import 'package:wakequest/core/database/wakequest_database.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/core/models/alarm_targets.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
 import 'package:wakequest/core/services/alarm_scheduler_port.dart';
 import 'package:wakequest/core/services/next_alarm_calculator.dart';
@@ -85,40 +86,20 @@ class SqliteAlarmRepository extends AlarmRepository {
       INNER JOIN ${DbTables.challenges} c ON c.id = ac.challenge_id
       ORDER BY ac.alarm_id ASC, ac.sequence_order ASC, ac.id ASC
     ''');
+    final qrRows = await db.query(DbTables.qrTargets, orderBy: 'id ASC');
+    final photoRows = await db.query(DbTables.photoTargets, orderBy: 'id ASC');
 
-    final challengesByAlarm = <int, List<AlarmChallengeConfig>>{};
-    for (final row in challengeRows) {
-      final alarmId = row['alarm_id'] as int;
-      final configRaw = row['config_json'] as String? ?? '{}';
-      Map<String, dynamic> configMap = const <String, dynamic>{};
-      try {
-        final decoded = jsonDecode(configRaw);
-        if (decoded is Map<String, dynamic>) {
-          configMap = decoded;
-        }
-      } catch (_) {
-        configMap = const <String, dynamic>{};
-      }
-
-      challengesByAlarm.putIfAbsent(alarmId, () => <AlarmChallengeConfig>[]).add(
-            AlarmChallengeConfig(
-              id: row['id'] as int,
-              type: ChallengeType.fromCode(row['challenge_code'] as String),
-              difficulty: ChallengeDifficulty.fromCode(
-                row['difficulty'] as String? ?? 'MEDIUM',
-              ),
-              sequenceOrder: row['sequence_order'] as int? ?? 1,
-              isRequired: (row['is_required'] as int? ?? 1) == 1,
-              config: configMap,
-            ),
-          );
-    }
+    final challengesByAlarm = _groupChallenges(challengeRows);
+    final qrByAlarm = _groupQrTargets(qrRows);
+    final photoByAlarm = _groupPhotoTargets(photoRows);
 
     final loaded = alarmRows.map((row) {
       final id = row['id'] as int;
       return _alarmFromDbRow(
         row,
-        challengesByAlarm[id] ?? const <AlarmChallengeConfig>[],
+        challenges: challengesByAlarm[id] ?? const <AlarmChallengeConfig>[],
+        qrTargets: qrByAlarm[id] ?? const <QrTargetConfig>[],
+        photoTargets: photoByAlarm[id] ?? const <PhotoTargetConfig>[],
       );
     }).toList(growable: false);
 
@@ -127,6 +108,62 @@ class SqliteAlarmRepository extends AlarmRepository {
       ..addAll(loaded);
     notifyListeners();
     return List.unmodifiable(loaded);
+  }
+
+  Future<Alarm?> fetchAlarmById(int id) async {
+    final db = await database.open();
+    final rows = await db.query(
+      DbTables.alarms,
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+
+    final challengeRows = await db.rawQuery('''
+      SELECT
+        ac.id,
+        ac.alarm_id,
+        ac.difficulty,
+        ac.sequence_order,
+        ac.is_required,
+        ac.config_json,
+        c.code AS challenge_code
+      FROM ${DbTables.alarmChallenges} ac
+      INNER JOIN ${DbTables.challenges} c ON c.id = ac.challenge_id
+      WHERE ac.alarm_id = ?
+      ORDER BY ac.sequence_order ASC, ac.id ASC
+    ''', [id]);
+    final qrRows = await db.query(
+      DbTables.qrTargets,
+      where: 'alarm_id = ?',
+      whereArgs: [id],
+      orderBy: 'id ASC',
+    );
+    final photoRows = await db.query(
+      DbTables.photoTargets,
+      where: 'alarm_id = ?',
+      whereArgs: [id],
+      orderBy: 'id ASC',
+    );
+
+    final alarm = _alarmFromDbRow(
+      rows.first,
+      challenges: _groupChallenges(challengeRows)[id] ??
+          const <AlarmChallengeConfig>[],
+      qrTargets: _groupQrTargets(qrRows)[id] ?? const <QrTargetConfig>[],
+      photoTargets:
+          _groupPhotoTargets(photoRows)[id] ?? const <PhotoTargetConfig>[],
+    );
+    _upsertCache(alarm);
+    return alarm;
+  }
+
+  Future<Alarm> saveAlarmAsync(Alarm alarm) {
+    if (alarm.id <= 0) {
+      return createAlarmAsync(alarm);
+    }
+    return updateAlarmAsync(alarm);
   }
 
   Future<Alarm?> fetchNextActiveAlarm([DateTime? reference]) async {
@@ -172,15 +209,58 @@ class SqliteAlarmRepository extends AlarmRepository {
       ORDER BY ac.alarm_id ASC, ac.sequence_order ASC, ac.id ASC
     ''', ids);
 
+    final qrRows = await db.query(
+      DbTables.qrTargets,
+      where: 'alarm_id IN ($placeholders)',
+      whereArgs: ids,
+      orderBy: 'id ASC',
+    );
+    final photoRows = await db.query(
+      DbTables.photoTargets,
+      where: 'alarm_id IN ($placeholders)',
+      whereArgs: ids,
+      orderBy: 'id ASC',
+    );
+
     final challengesByAlarm = _groupChallenges(challengeRows);
+    final qrByAlarm = _groupQrTargets(qrRows);
+    final photoByAlarm = _groupPhotoTargets(photoRows);
     return alarmRows
         .map(
           (row) => _alarmFromDbRow(
             row,
-            challengesByAlarm[row['id'] as int] ?? const <AlarmChallengeConfig>[],
+            challenges: challengesByAlarm[row['id'] as int] ??
+                const <AlarmChallengeConfig>[],
+            qrTargets: qrByAlarm[row['id'] as int] ?? const <QrTargetConfig>[],
+            photoTargets:
+                photoByAlarm[row['id'] as int] ?? const <PhotoTargetConfig>[],
           ),
         )
         .toList(growable: false);
+  }
+
+  Map<int, List<QrTargetConfig>> _groupQrTargets(
+    List<Map<String, Object?>> rows,
+  ) {
+    final grouped = <int, List<QrTargetConfig>>{};
+    for (final row in rows) {
+      final target = QrTargetConfig.fromDbMap(row);
+      grouped.putIfAbsent(target.alarmId, () => <QrTargetConfig>[]).add(target);
+    }
+    return grouped;
+  }
+
+  Map<int, List<PhotoTargetConfig>> _groupPhotoTargets(
+    List<Map<String, Object?>> rows,
+  ) {
+    final grouped = <int, List<PhotoTargetConfig>>{};
+    for (final row in rows) {
+      final target = PhotoTargetConfig.fromDbMap(row);
+      grouped
+          .putIfAbsent(target.alarmId, () => <PhotoTargetConfig>[])
+          .add(target);
+    }
+    return grouped;
   }
 
   Map<int, List<AlarmChallengeConfig>> _groupChallenges(
@@ -231,6 +311,8 @@ class SqliteAlarmRepository extends AlarmRepository {
           ),
         );
         await _replaceAlarmChallenges(txn, newId, alarm.challenges, now);
+        await _replaceQrTargets(txn, newId, alarm.qrTargets);
+        await _replacePhotoTargets(txn, newId, alarm.photoTargets);
       });
 
       final saved = alarm.copyWith(id: newId, createdAt: now, updatedAt: now);
@@ -259,6 +341,8 @@ class SqliteAlarmRepository extends AlarmRepository {
           whereArgs: [alarm.id],
         );
         await _replaceAlarmChallenges(txn, alarm.id, updated.challenges, now);
+        await _replaceQrTargets(txn, alarm.id, updated.qrTargets);
+        await _replacePhotoTargets(txn, alarm.id, updated.photoTargets);
       });
 
       _upsertCache(updated);
@@ -342,6 +426,8 @@ class SqliteAlarmRepository extends AlarmRepository {
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
         await _replaceAlarmChallenges(txn, alarm.id, alarm.challenges, now);
+        await _replaceQrTargets(txn, alarm.id, alarm.qrTargets);
+        await _replacePhotoTargets(txn, alarm.id, alarm.photoTargets);
       });
       _upsertCache(alarm);
       if (alarm.enabled) {
@@ -387,6 +473,8 @@ class SqliteAlarmRepository extends AlarmRepository {
           _alarmToDbRow(optimistic, includeId: false),
         );
         await _replaceAlarmChallenges(txn, persistedId, alarm.challenges, now);
+        await _replaceQrTargets(txn, persistedId, alarm.qrTargets);
+        await _replacePhotoTargets(txn, persistedId, alarm.photoTargets);
       });
       final idx = _cache.indexWhere((a) => a.id == tempId);
       if (idx != -1) {
@@ -481,6 +569,53 @@ class SqliteAlarmRepository extends AlarmRepository {
     }
   }
 
+  Future<void> _replaceQrTargets(
+    Transaction txn,
+    int alarmId,
+    List<QrTargetConfig> targets,
+  ) async {
+    await txn.delete(
+      DbTables.qrTargets,
+      where: 'alarm_id = ?',
+      whereArgs: [alarmId],
+    );
+    for (final target in targets) {
+      await txn.insert(
+        DbTables.qrTargets,
+        QrTargetConfig(
+          alarmId: alarmId,
+          qrValue: target.qrValue,
+          label: target.label,
+          createdAt: target.createdAt,
+        ).toDbMap(),
+      );
+    }
+  }
+
+  Future<void> _replacePhotoTargets(
+    Transaction txn,
+    int alarmId,
+    List<PhotoTargetConfig> targets,
+  ) async {
+    await txn.delete(
+      DbTables.photoTargets,
+      where: 'alarm_id = ?',
+      whereArgs: [alarmId],
+    );
+    for (final target in targets) {
+      await txn.insert(
+        DbTables.photoTargets,
+        PhotoTargetConfig(
+          alarmId: alarmId,
+          targetLabel: target.targetLabel,
+          confidenceThreshold: target.confidenceThreshold,
+          modelKey: target.modelKey,
+          createdAt: target.createdAt,
+        ).toDbMap(),
+      );
+    }
+  }
+
   static Map<String, Object?> _alarmToDbRow(
     Alarm alarm, {
     required bool includeId,
@@ -512,9 +647,11 @@ class SqliteAlarmRepository extends AlarmRepository {
   }
 
   static Alarm _alarmFromDbRow(
-    Map<String, Object?> row,
-    List<AlarmChallengeConfig> challenges,
-  ) {
+    Map<String, Object?> row, {
+    required List<AlarmChallengeConfig> challenges,
+    required List<QrTargetConfig> qrTargets,
+    required List<PhotoTargetConfig> photoTargets,
+  }) {
     List<int> days = const <int>[];
     final rawDays = row['days_of_week_json'] as String? ?? '[]';
     try {
@@ -545,6 +682,8 @@ class SqliteAlarmRepository extends AlarmRepository {
       wakeupCheckDelayMin: row['wakeup_check_delay_min'] as int? ?? 0,
       quickAlarm: (row['quick_alarm'] as int? ?? 0) == 1,
       challenges: List<AlarmChallengeConfig>.unmodifiable(challenges),
+      qrTargets: List<QrTargetConfig>.unmodifiable(qrTargets),
+      photoTargets: List<PhotoTargetConfig>.unmodifiable(photoTargets),
       createdAt: DateTime.tryParse(row['created_at'] as String? ?? '') ??
           DateTime.now(),
       updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? '') ??

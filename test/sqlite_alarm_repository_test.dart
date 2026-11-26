@@ -4,6 +4,7 @@ import 'package:wakequest/core/database/database_schema.dart';
 import 'package:wakequest/core/database/wakequest_database.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/core/models/alarm_targets.dart';
 import 'package:wakequest/core/repositories/sqlite_alarm_repository.dart';
 import 'package:wakequest/core/services/alarm_scheduler_port.dart';
 
@@ -223,6 +224,85 @@ void main() {
 
       final orphanChallenges = await db.query(DbTables.alarmChallenges);
       expect(orphanChallenges, isEmpty);
+    });
+
+    test('round-trips full alarm with challenges, QR targets, and photo targets via fetchAlarmById & saveAlarmAsync',
+        () async {
+      final now = DateTime(2026, 11, 26, 7, 0);
+      final saved = await repository.saveAlarmAsync(
+        Alarm(
+          id: 0,
+          label: 'Alarm Lengkap',
+          hour: 6,
+          minute: 15,
+          daysOfWeek: const [1, 3, 5],
+          repeatEnabled: true,
+          enabled: true,
+          soundSource: 'FILE',
+          soundUri: '/storage/emulated/0/Music/pagi.mp3',
+          vibrationPattern: 'HEARTBEAT',
+          gentleWakeEnabled: true,
+          volumeStart: 15,
+          volumeMax: 85,
+          snoozeDurationMin: 10,
+          snoozeMax: 2,
+          wakeupCheckDelayMin: 5,
+          challenges: const [
+            AlarmChallengeConfig(
+              id: 0,
+              type: ChallengeType.qr,
+              sequenceOrder: 1,
+            ),
+            AlarmChallengeConfig(
+              id: 0,
+              type: ChallengeType.photo,
+              sequenceOrder: 2,
+            ),
+          ],
+          qrTargets: [
+            QrTargetConfig(
+              alarmId: 0,
+              qrValue: 'WQ-KITCHEN-QR',
+              label: 'QR Dapur',
+              createdAt: now,
+            ),
+          ],
+          photoTargets: [
+            PhotoTargetConfig(
+              alarmId: 0,
+              targetLabel: 'Mug',
+              confidenceThreshold: 0.72,
+              createdAt: now,
+            ),
+          ],
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      final loaded = await repository.fetchAlarmById(saved.id);
+      expect(loaded, isNotNull);
+      expect(loaded!.soundUri, '/storage/emulated/0/Music/pagi.mp3');
+      expect(loaded.vibrationPattern, 'HEARTBEAT');
+      expect(loaded.challenges.map((c) => c.type).toList(), [
+        ChallengeType.qr,
+        ChallengeType.photo,
+      ]);
+      expect(loaded.qrTargets.single.qrValue, 'WQ-KITCHEN-QR');
+      expect(loaded.photoTargets.single.targetLabel, 'Mug');
+
+      // Update alarm replacing targets & challenges
+      final updated = await repository.saveAlarmAsync(
+        loaded.copyWith(
+          label: 'Alarm Diperbarui',
+          qrTargets: const [],
+          photoTargets: const [],
+        ),
+      );
+      final reloaded = await repository.fetchAlarmById(updated.id);
+      expect(reloaded!.label, 'Alarm Diperbarui');
+      expect(reloaded.qrTargets, isEmpty);
+      expect(reloaded.photoTargets, isEmpty);
     });
   });
 }
