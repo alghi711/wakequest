@@ -5,7 +5,7 @@ import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/challenges/models/challenge_combination_draft.dart';
 import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
-import 'package:wakequest/features/challenges/presentation/challenge_runner_page.dart';
+import 'package:wakequest/features/challenges/presentation/sequential_challenge_runner_page.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/challenge_difficulty_selector.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/multi_challenge_picker.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/selected_challenge_summary_card.dart';
@@ -156,7 +156,7 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
     if (_draft.steps.isEmpty) return;
     final result = await Navigator.of(context).push<ChallengeRunResult>(
       MaterialPageRoute(
-        builder: (_) => ChallengeRunnerPage(
+        builder: (_) => SequentialChallengeRunnerPage(
           session: ChallengeRunSession(
             alarmLabel: '${_draft.alarmLabel} (Simulasi Gabungan)',
             challenges: _draft.steps,
