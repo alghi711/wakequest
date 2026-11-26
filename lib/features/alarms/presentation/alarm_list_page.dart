@@ -42,7 +42,7 @@ class _AlarmListPageState extends State<AlarmListPage> {
   @override
   void initState() {
     super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() {
           _now = DateTime.now();
@@ -212,6 +212,13 @@ class _AlarmListPageState extends State<AlarmListPage> {
                         activeCount: activeCount,
                         totalCount: allAlarms.length,
                         now: _now,
+                        onTapAlarm: (alarm) {
+                          if (widget.onEditAlarm != null) {
+                            widget.onEditAlarm!(alarm);
+                          } else {
+                            _showNotWiredHint('Edit Alarm');
+                          }
+                        },
                       ),
                     ),
                   ),

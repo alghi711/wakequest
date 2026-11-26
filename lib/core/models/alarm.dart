@@ -1,5 +1,64 @@
 import 'package:wakequest/core/models/alarm_challenge.dart';
 
+class AlarmCountdown {
+  const AlarmCountdown({
+    required this.targetTime,
+    required this.days,
+    required this.hours,
+    required this.minutes,
+    required this.seconds,
+  });
+
+  final DateTime targetTime;
+  final int days;
+  final int hours;
+  final int minutes;
+  final int seconds;
+
+  String get shortText {
+    final parts = <String>[];
+    if (days > 0) parts.add('$days hari');
+    if (hours > 0) parts.add('$hours jam');
+    if (minutes > 0 || (days == 0 && hours == 0)) {
+      parts.add('$minutes menit');
+    }
+    return 'Dalam ${parts.join(' ')}';
+  }
+
+  String get detailedText {
+    if (days > 0) {
+      return '$days hari $hours jam $minutes menit lagi';
+    }
+    if (hours > 0) {
+      return '$hours jam $minutes menit lagi';
+    }
+    if (minutes > 0) {
+      return '$minutes menit $seconds detik lagi';
+    }
+    return '$seconds detik lagi';
+  }
+
+  String targetScheduleLabel(DateTime reference) {
+    final refDate = DateTime(reference.year, reference.month, reference.day);
+    final tgtDate = DateTime(targetTime.year, targetTime.month, targetTime.day);
+    final dayDiff = tgtDate.difference(refDate).inDays;
+
+    const fullDayNames = <int, String>{
+      1: 'Senin',
+      2: 'Selasa',
+      3: 'Rabu',
+      4: 'Kamis',
+      5: 'Jumat',
+      6: 'Sabtu',
+      7: 'Minggu',
+    };
+
+    if (dayDiff == 0) return 'Hari ini';
+    if (dayDiff == 1) return 'Besok';
+    return fullDayNames[targetTime.weekday] ?? '';
+  }
+}
+
 class Alarm {
   const Alarm({
     required this.id,
@@ -114,10 +173,33 @@ class Alarm {
     return null;
   }
 
-  String countdownText([DateTime? reference]) {
+  AlarmCountdown? countdown([DateTime? reference]) {
     final next = nextTriggerDateTime(reference);
-    if (next == null) return 'Nonaktif';
+    if (next == null) return null;
 
+    final now = reference ?? DateTime.now();
+    final diff = next.difference(now);
+    final totalSeconds = diff.inSeconds < 0 ? 0 : diff.inSeconds;
+
+    final days = totalSeconds ~/ 86400;
+    final hours = (totalSeconds % 86400) ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    final seconds = totalSeconds % 60;
+
+    return AlarmCountdown(
+      targetTime: next,
+      days: days,
+      hours: hours,
+      minutes: minutes,
+      seconds: seconds,
+    );
+  }
+
+  String countdownText([DateTime? reference]) {
+    final cd = countdown(reference);
+    if (cd == null) return 'Nonaktif';
+
+    final next = cd.targetTime;
     final now = reference ?? DateTime.now();
     final diff = next.difference(now);
     final totalMinutes = (diff.inSeconds / 60).ceil().clamp(1, 10080);
