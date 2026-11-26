@@ -132,4 +132,33 @@ void main() {
     expect(repo.alarms.first.label, 'Power Nap (20 menit)');
     expect(repo.alarms.first.formattedTime, '14:20');
   });
+
+  testWidgets(
+      'Displays segmented countdown preview, estimate note, and cancels running quick alarm',
+      (WidgetTester tester) async {
+    final repo = MockAlarmRepository();
+    final now = DateTime(2026, 11, 26, 10, 0, 0);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: QuickAlarmPage(repository: repo, initialNow: now),
+      ),
+    );
+
+    expect(find.byKey(const Key('quick-countdown-preview')), findsOneWidget);
+    expect(
+      find.textContaining('Perkiraan berbunyi Hari ini pukul 10:30'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('existing-quick-countdown-3')), findsOneWidget);
+
+    final deleteQuick = find.byKey(const Key('delete-quick-3'));
+    await tester.ensureVisible(deleteQuick);
+    await tester.tap(deleteQuick);
+    await tester.pumpAndSettle();
+
+    expect(repo.getById(3), isNull);
+    expect(find.byKey(const Key('existing-quick-3')), findsNothing);
+  });
 }

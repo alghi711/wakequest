@@ -102,6 +102,21 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
     return '$hh:$mm';
   }
 
+  String _formatClockWithSeconds(DateTime dt) {
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    final ss = dt.second.toString().padLeft(2, '0');
+    return '$hh:$mm:$ss';
+  }
+
+  String _formatCountdownDigital(AlarmCountdown countdown) {
+    final totalHours = countdown.days * 24 + countdown.hours;
+    final hh = totalHours.toString().padLeft(2, '0');
+    final mm = countdown.minutes.toString().padLeft(2, '0');
+    final ss = countdown.seconds.toString().padLeft(2, '0');
+    return '$hh:$mm:$ss';
+  }
+
   void _startQuickAlarm() {
     if (!_isDurationValid) return;
 
@@ -236,15 +251,56 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                             _formatDuration(_totalMinutes),
                             key: const Key('quick-alarm-duration-display'),
                             style: const TextStyle(
-                              fontSize: 38,
+                              fontSize: 34,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: -1.0,
+                              letterSpacing: -0.8,
                               color: WakeQuestColors.textPrimaryDark,
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          if (_isDurationValid)
+                          const SizedBox(height: 10),
+                          if (_isDurationValid) ...[
+                            Row(
+                              key: const Key('quick-countdown-preview'),
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _CountdownUnitPill(
+                                  value: _hours.toString().padLeft(2, '0'),
+                                  unit: 'Jam',
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 6),
+                                  child: Text(
+                                    ':',
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700,
+                                      color: WakeQuestColors.infoBlue,
+                                    ),
+                                  ),
+                                ),
+                                _CountdownUnitPill(
+                                  value: _minutes.toString().padLeft(2, '0'),
+                                  unit: 'Menit',
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 6),
+                                  child: Text(
+                                    ':',
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700,
+                                      color: WakeQuestColors.infoBlue,
+                                    ),
+                                  ),
+                                ),
+                                const _CountdownUnitPill(
+                                  value: '00',
+                                  unit: 'Detik',
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -258,18 +314,37 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                                   color: WakeQuestColors.borderDark,
                                 ),
                               ),
-                              child: Text(
-                                '$nowClock → $_targetDayLabel, $targetClock',
-                                key: const Key('quick-alarm-target-clock'),
-                                style: const TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: WakeQuestColors.accentSoft,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    '$nowClock → $_targetDayLabel, $targetClock',
+                                    key: const Key('quick-alarm-target-clock'),
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: WakeQuestColors.accentSoft,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Jam sekarang ${_formatClockWithSeconds(_now)} · Perkiraan berbunyi $_targetDayLabel pukul $targetClock',
+                                    key: const Key('quick-alarm-estimate-note'),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: WakeQuestColors.textSecondaryDark,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                            )
-                          else
+                            ),
+                          ] else
                             const Text(
                               'Durasi minimal 1 menit untuk menjadwalkan alarm.',
                               key: Key('quick-alarm-duration-error'),
@@ -477,7 +552,7 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                     if (existingQuickAlarms.isNotEmpty) ...[
                       const SizedBox(height: 18),
                       const Text(
-                        'Alarm Cepat Tersimpan',
+                        'Alarm Cepat Berjalan',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -486,59 +561,100 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                       ),
                       const SizedBox(height: 8),
                       for (final alarm in existingQuickAlarms) ...[
-                        Container(
-                          key: Key('existing-quick-${alarm.id}'),
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: WakeQuestColors.surfaceDark,
-                            borderRadius: BorderRadius.circular(16),
-                            border:
-                                Border.all(color: WakeQuestColors.borderDark),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.bolt_rounded,
-                                color: WakeQuestColors.infoBlue,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      alarm.displayLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: WakeQuestColors.textPrimaryDark,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${alarm.formattedTime} · ${alarm.enabled ? alarm.countdownText(_now) : 'Nonaktif'}',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color:
-                                            WakeQuestColors.textSecondaryDark,
-                                      ),
-                                    ),
-                                  ],
+                        Builder(
+                          builder: (context) {
+                            final cd = alarm.countdown(_now);
+                            return Container(
+                              key: Key('existing-quick-${alarm.id}'),
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: WakeQuestColors.surfaceDark,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: alarm.enabled
+                                      ? WakeQuestColors.infoBlue
+                                          .withValues(alpha: 0.4)
+                                      : WakeQuestColors.borderDark,
                                 ),
                               ),
-                              Switch(
-                                value: alarm.enabled,
-                                onChanged: (val) =>
-                                    widget.repository.toggleAlarm(alarm.id, val),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: WakeQuestColors.infoBlue
+                                          .withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(
+                                      Icons.bolt_rounded,
+                                      color: WakeQuestColors.infoBlue,
+                                      size: 20,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          alarm.displayLabel,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color:
+                                                WakeQuestColors.textPrimaryDark,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          cd != null
+                                              ? 'Sisa ${_formatCountdownDigital(cd)} · Berbunyi ${alarm.formattedTime}'
+                                              : 'Nonaktif · Pukul ${alarm.formattedTime}',
+                                          key: Key(
+                                            'existing-quick-countdown-${alarm.id}',
+                                          ),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: cd != null
+                                                ? WakeQuestColors.accentSoft
+                                                : WakeQuestColors
+                                                    .textSecondaryDark,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Switch(
+                                    value: alarm.enabled,
+                                    onChanged: (val) => widget.repository
+                                        .toggleAlarm(alarm.id, val),
+                                  ),
+                                  IconButton(
+                                    key: Key('delete-quick-${alarm.id}'),
+                                    tooltip: 'Batalkan alarm cepat',
+                                    onPressed: () {
+                                      widget.repository.deleteAlarm(alarm.id);
+                                    },
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                      color: WakeQuestColors.emergencyRed,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            );
+                          },
                         ),
                       ],
                     ],
@@ -584,6 +700,49 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _CountdownUnitPill extends StatelessWidget {
+  const _CountdownUnitPill({
+    required this.value,
+    required this.unit,
+  });
+
+  final String value;
+  final String unit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 68,
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
+      decoration: BoxDecoration(
+        color: WakeQuestColors.bgDark.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: WakeQuestColors.borderDark),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: WakeQuestColors.textPrimaryDark,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          Text(
+            unit,
+            style: const TextStyle(
+              fontSize: 10.5,
+              color: WakeQuestColors.textSecondaryDark,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
