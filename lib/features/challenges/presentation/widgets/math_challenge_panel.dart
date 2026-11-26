@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/core/services/challenges/math_challenge_engine.dart';
 
 class MathProblem {
   const MathProblem({
@@ -20,61 +21,13 @@ class MathProblem {
     int? count,
     Random? random,
   }) {
-    final rng = random ?? Random();
-    final total = count ??
-        switch (difficulty) {
-          ChallengeDifficulty.easy => 2,
-          ChallengeDifficulty.medium => 2,
-          ChallengeDifficulty.hard => 3,
-        };
-
-    return List<MathProblem>.generate(total, (_) {
-      return switch (difficulty) {
-        ChallengeDifficulty.easy => _generateEasy(rng),
-        ChallengeDifficulty.medium => _generateMedium(rng),
-        ChallengeDifficulty.hard => _generateHard(rng),
-      };
-    });
-  }
-
-  static MathProblem _generateEasy(Random rng) {
-    final a = 3 + rng.nextInt(12);
-    final b = 2 + rng.nextInt(10);
-    if (rng.nextBool()) {
-      return MathProblem(expression: '$a + $b', answer: a + b);
-    }
-    final high = max(a, b);
-    final low = min(a, b);
-    return MathProblem(expression: '$high - $low', answer: high - low);
-  }
-
-  static MathProblem _generateMedium(Random rng) {
-    final mode = rng.nextInt(3);
-    if (mode == 0) {
-      final a = 14 + rng.nextInt(35);
-      final b = 11 + rng.nextInt(28);
-      return MathProblem(expression: '$a + $b', answer: a + b);
-    } else if (mode == 1) {
-      final a = 35 + rng.nextInt(50);
-      final b = 12 + rng.nextInt(25);
-      return MathProblem(expression: '$a - $b', answer: a - b);
-    } else {
-      final a = 4 + rng.nextInt(8);
-      final b = 3 + rng.nextInt(8);
-      return MathProblem(expression: '$a × $b', answer: a * b);
-    }
-  }
-
-  static MathProblem _generateHard(Random rng) {
-    final a = 6 + rng.nextInt(9);
-    final b = 4 + rng.nextInt(8);
-    final c = 7 + rng.nextInt(22);
-    if (rng.nextBool()) {
-      return MathProblem(expression: '($a × $b) + $c', answer: a * b + c);
-    }
-    final product = a * b;
-    final sub = min(c, product - 1);
-    return MathProblem(expression: '($a × $b) - $sub', answer: product - sub);
+    return MathChallengeEngine.generateQuestions(
+      difficulty,
+      count: count,
+      random: random,
+    )
+        .map((q) => MathProblem(expression: q.expression, answer: q.answer))
+        .toList(growable: false);
   }
 }
 
