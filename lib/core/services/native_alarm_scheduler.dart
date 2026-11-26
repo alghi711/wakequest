@@ -1,0 +1,121 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:wakequest/core/models/alarm.dart';
+import 'package:wakequest/core/services/alarm_scheduler_port.dart';
+import 'package:wakequest/core/services/next_alarm_calculator.dart';
+
+class NativeAlarmScheduler implements AlarmSchedulerPort {
+  const NativeAlarmScheduler({
+    MethodChannel? channel,
+    this.nowProvider,
+  }) : _channel = channel ?? defaultChannel;
+
+  static const MethodChannel defaultChannel = MethodChannel(
+    'com.wakequest.wakequest/alarm_scheduler',
+  );
+
+  final MethodChannel _channel;
+  final DateTime Function()? nowProvider;
+
+  DateTime _now() => nowProvider?.call() ?? DateTime.now();
+
+  Future<bool> canScheduleExactAlarms() async {
+    if (kIsWeb) return false;
+    try {
+      final result = await _channel.invokeMethod<bool>('canScheduleExactAlarms');
+      return result ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
+  Future<ScheduleResult> scheduleAlarm(Alarm alarm) async {
+    if (!alarm.enabled) {
+      await cancelAlarm(alarm.id);
+      return const ScheduleResult(
+        scheduled: false,
+        exact: false,
+        fallbackReason: 'ALARM_DISABLED',
+      );
+    }
+
+    final trigger = NextAlarmCalculator.computeNextTrigger(alarm, _now());
+    if (trigger == null) {
+      await cancelAlarm(alarm.id);
+      return const ScheduleResult(
+        scheduled: false,
+        exact: false,
+        fallbackReason: 'NO_VALID_TRIGGER',
+      );
+    }
+
+    if (kIsWeb) {
+      return ScheduleResult(
+        scheduled: false,
+        exact: false,
+        triggerAt: trigger,
+        fallbackReason: 'WEB_PREVIEW_UNSUPPORTED',
+      );
+    }
+
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'scheduleAlarm',
+        <String, Object?>{
+          'alarmId': alarm.id,
+          'triggerAtMillis': trigger.millisecondsSinceEpoch,
+          'label': alarm.displayLabel,
+        },
+      );
+      return ScheduleResult(
+        scheduled: raw?['scheduled'] as bool? ?? false,
+        exact: raw?['exact'] as bool? ?? false,
+        triggerAt: trigger,
+        fallbackReason: raw?['fallbackReason'] as String?,
+      );
+    } on MissingPluginException {
+      return ScheduleResult(
+        scheduled: false,
+        exact: false,
+        triggerAt: trigger,
+        fallbackReason: 'PLUGIN_UNAVAILABLE',
+      );
+    } on PlatformException catch (e) {
+      return ScheduleResult(
+        scheduled: false,
+        exact: false,
+        triggerAt: trigger,
+        fallbackReason: e.code,
+      );
+    }
+  }
+
+  @override
+  Future<void> cancelAlarm(int alarmId) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<bool>(
+        'cancelAlarm',
+        <String, Object?>{'alarmId': alarmId},
+      );
+    } on MissingPluginException {
+      // Safe no-op on platforms without Android AlarmManager channel.
+    } on PlatformException {
+      // Ignored to avoid crashing UI flows if system cancels fail.
+    }
+  }
+
+  @override
+  Future<void> rescheduleAll(List<Alarm> alarms) async {
+    for (final alarm in alarms) {
+      if (alarm.enabled) {
+        await scheduleAlarm(alarm);
+      } else {
+        await cancelAlarm(alarm.id);
+      }
+    }
+  }
+}
