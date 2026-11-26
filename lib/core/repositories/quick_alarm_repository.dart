@@ -51,7 +51,26 @@ class QuickAlarmRepository {
     return List<Alarm>.unmodifiable(result);
   }
 
-  Future<bool> cancelQuickAlarm(int alarmId) {
+  Future<Alarm?> fetchQuickAlarmById(int alarmId) async {
+    final alarm = await alarmRepository.fetchAlarmById(alarmId);
+    if (alarm == null || !alarm.quickAlarm) return null;
+    return alarm;
+  }
+
+  Future<bool> cancelQuickAlarm(int alarmId) async {
+    final existing = await fetchQuickAlarmById(alarmId);
+    if (existing == null) return false;
     return alarmRepository.deleteAlarmAsync(alarmId);
+  }
+
+  Future<void> restoreQuickAlarm(Alarm alarm) async {
+    if (!alarm.quickAlarm) {
+      throw ArgumentError.value(
+        alarm.id,
+        'alarm',
+        'Hanya alarm dengan flag quickAlarm=true yang bisa dipulihkan di sini.',
+      );
+    }
+    await alarmRepository.restoreAlarmAsync(alarm);
   }
 }

@@ -18,6 +18,7 @@ abstract class AlarmSchedulerPort {
   Future<ScheduleResult> scheduleAlarm(Alarm alarm);
   Future<ScheduleResult> scheduleAt(Alarm alarm, DateTime triggerAt);
   Future<void> cancelAlarm(int alarmId);
+  Future<bool> stopActiveAlarm(int alarmId, {bool emergency = false});
   Future<void> rescheduleAll(List<Alarm> enabledAlarms);
 }
 
@@ -47,6 +48,11 @@ class NoopAlarmScheduler implements AlarmSchedulerPort {
 
   @override
   Future<void> cancelAlarm(int alarmId) async {}
+
+  @override
+  Future<bool> stopActiveAlarm(int alarmId, {bool emergency = false}) async {
+    return true;
+  }
 
   @override
   Future<void> rescheduleAll(List<Alarm> enabledAlarms) async {}

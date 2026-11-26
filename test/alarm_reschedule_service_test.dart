@@ -39,6 +39,11 @@ class _TrackingScheduler implements AlarmSchedulerPort {
   }
 
   @override
+  Future<bool> stopActiveAlarm(int alarmId, {bool emergency = false}) async {
+    return true;
+  }
+
+  @override
   Future<void> rescheduleAll(List<Alarm> enabledAlarms) async {
     for (final alarm in enabledAlarms) {
       await scheduleAlarm(alarm);

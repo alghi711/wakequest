@@ -35,6 +35,11 @@ class _StubScheduler implements AlarmSchedulerPort {
   Future<void> cancelAlarm(int alarmId) async {}
 
   @override
+  Future<bool> stopActiveAlarm(int alarmId, {bool emergency = false}) async {
+    return true;
+  }
+
+  @override
   Future<void> rescheduleAll(List<Alarm> enabledAlarms) async {}
 }
 

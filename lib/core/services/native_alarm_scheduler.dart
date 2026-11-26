@@ -133,6 +133,7 @@ class NativeAlarmScheduler implements AlarmSchedulerPort {
     }
   }
 
+  @override
   Future<bool> stopActiveAlarm(int alarmId, {bool emergency = false}) async {
     if (kIsWeb) return true;
     try {
