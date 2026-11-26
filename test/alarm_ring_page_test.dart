@@ -1,0 +1,96 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/core/models/alarm.dart';
+import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
+import 'package:wakequest/features/ringing/presentation/alarm_ring_page.dart';
+
+void main() {
+  testWidgets(
+      'AlarmRingPage renders full-screen mock alarm clock, challenges, snooze, and emergency stop',
+      (tester) async {
+    final fixedNow = DateTime(2026, 11, 26, 5, 30, 42);
+    AlarmRingSession? startedChallenge;
+    AlarmRingSession? snoozed;
+    AlarmRingSession? emergencyStopped;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: AlarmRingPage(
+          initialNow: fixedNow,
+          onStartChallenge: (s) => startedChallenge = s,
+          onSnooze: (s) => snoozed = s,
+          onEmergencyStop: (s) => emergencyStopped = s,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('ring-clock-time')), findsOneWidget);
+    expect(find.text('05:30'), findsOneWidget);
+    expect(find.text(':42'), findsOneWidget);
+    expect(find.text('Kamis, 26 November 2026'), findsOneWidget);
+    expect(find.text('Bangun Subuh & Olahraga'), findsOneWidget);
+    expect(find.text('Mulai Tantangan (2)'), findsOneWidget);
+    expect(find.text('Hentikan Darurat (Tanpa Tantangan)'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('ring-primary-action-button')),
+    );
+    await tester.tap(find.byKey(const Key('ring-primary-action-button')));
+    await tester.pumpAndSettle();
+    expect(startedChallenge, isNotNull);
+
+    await tester.ensureVisible(find.byKey(const Key('ring-snooze-button')));
+    await tester.tap(find.byKey(const Key('ring-snooze-button')));
+    await tester.pumpAndSettle();
+    expect(snoozed?.snoozeUsed, 1);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('ring-emergency-stop-button')),
+    );
+    await tester.tap(find.byKey(const Key('ring-emergency-stop-button')));
+    await tester.pumpAndSettle();
+    expect(emergencyStopped, isNotNull);
+  });
+
+  testWidgets('AlarmRingPage supports direct dismiss when alarm has no challenges',
+      (tester) async {
+    final fixedNow = DateTime(2026, 11, 26, 7, 0, 0);
+    AlarmRingSession? dismissed;
+    final noChallengeSession = AlarmRingSession.fromAlarm(
+      Alarm(
+        id: 2,
+        label: 'Alarm Santai',
+        hour: 7,
+        minute: 0,
+        snoozeMax: 0,
+        challenges: const [],
+        createdAt: fixedNow,
+        updatedAt: fixedNow,
+      ),
+      now: fixedNow,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: AlarmRingPage(
+          session: noChallengeSession,
+          initialNow: fixedNow,
+          onDismissDirect: (s) => dismissed = s,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Matikan Alarm'), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const Key('ring-primary-action-button')),
+    );
+    await tester.tap(find.byKey(const Key('ring-primary-action-button')));
+    await tester.pumpAndSettle();
+    expect(dismissed, isNotNull);
+  });
+}

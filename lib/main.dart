@@ -17,6 +17,8 @@ import 'package:wakequest/core/services/quick_alarm_scheduler_service.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_form_page.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_list_page.dart';
 import 'package:wakequest/features/alarms/presentation/quick_alarm_page.dart';
+import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
+import 'package:wakequest/features/ringing/presentation/alarm_ring_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -206,6 +208,39 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
     );
   }
 
+  Future<void> _openRingPreview(BuildContext context) async {
+    final nextAlarm = widget.alarmRepository.nextActiveAlarm();
+    final session = nextAlarm != null
+        ? AlarmRingSession.fromAlarm(nextAlarm)
+        : AlarmRingSession.mockSample();
+
+    final result = await Navigator.of(context).push<AlarmRingResult>(
+      MaterialPageRoute(
+        builder: (_) => AlarmRingPage(session: session),
+      ),
+    );
+
+    if (result == null || !context.mounted) return;
+    final message = switch (result.action) {
+      AlarmRingAction.startChallenge =>
+        'Memulai tantangan untuk "${result.session.alarm.displayLabel}"',
+      AlarmRingAction.dismissDirect =>
+        'Alarm "${result.session.alarm.displayLabel}" dimatikan',
+      AlarmRingAction.snoozed =>
+        'Alarm ditunda ${result.session.alarm.snoozeDurationMin} menit',
+      AlarmRingAction.emergencyStopped =>
+        'Alarm "${result.session.alarm.displayLabel}" dihentikan darurat',
+    };
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlarmListPage(
@@ -214,6 +249,7 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
       onCreateAlarm: () => _openAlarmForm(context),
       onCreateQuickAlarm: () => _openQuickAlarm(context),
       onEditAlarm: (alarm) => _openAlarmForm(context, existing: alarm),
+      onPreviewRing: () => _openRingPreview(context),
     );
   }
 }

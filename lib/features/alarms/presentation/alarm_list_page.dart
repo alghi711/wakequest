@@ -30,6 +30,7 @@ class AlarmListPage extends StatefulWidget {
     this.onCreateQuickAlarm,
     this.onEditAlarm,
     this.onManagePermissions,
+    this.onPreviewRing,
   });
 
   final AlarmRepository repository;
@@ -38,6 +39,7 @@ class AlarmListPage extends StatefulWidget {
   final VoidCallback? onCreateQuickAlarm;
   final ValueChanged<Alarm>? onEditAlarm;
   final VoidCallback? onManagePermissions;
+  final VoidCallback? onPreviewRing;
 
   @override
   State<AlarmListPage> createState() => _AlarmListPageState();
@@ -241,10 +243,11 @@ class _AlarmListPageState extends State<AlarmListPage> {
                             Row(
                               children: [
                                 BrutalSquareActionButton(
+                                  key: const Key('preview-ring-button'),
                                   icon: Icons.wb_twilight_rounded,
                                   color: WakeQuestColors.popYellow,
-                                  tooltip: 'WakeQuest',
-                                  onTap: () {},
+                                  tooltip: 'Simulasi Layar Alarm',
+                                  onTap: widget.onPreviewRing ?? () {},
                                 ),
                                 const SizedBox(width: 10),
                                 const Expanded(
