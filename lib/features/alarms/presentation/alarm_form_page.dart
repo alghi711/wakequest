@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/features/alarms/presentation/widgets/challenge_sequence_section.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/label_and_repeat_section.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/sound_and_vibration_section.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/time_and_days_picker.dart';
@@ -307,38 +308,17 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
               ),
               const SizedBox(height: 14),
 
-              // Section 3: Challenges Summary
+              // Section 3: Ordered Challenges Picker
               _FormSectionCard(
-                title: 'Tantangan Bangun',
+                title: 'Tantangan Bangun Berurutan',
                 icon: Icons.psychology_alt_rounded,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_challenges.isEmpty)
-                      const Text(
-                        'Belum ada tantangan dipilih. Alarm akan berhenti langsung saat dimatikan.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: WakeQuestColors.textSecondaryDark,
-                        ),
-                      )
-                    else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final ch in _challenges)
-                            Chip(
-                              avatar: Icon(
-                                ch.type.icon,
-                                size: 16,
-                                color: WakeQuestColors.accentSoft,
-                              ),
-                              label: Text(ch.badgeLabel),
-                            ),
-                        ],
-                      ),
-                  ],
+                child: ChallengeSequenceSection(
+                  challenges: _challenges,
+                  onChanged: (nextChallenges) {
+                    setState(() {
+                      _challenges = nextChallenges;
+                    });
+                  },
                 ),
               ),
               const SizedBox(height: 14),

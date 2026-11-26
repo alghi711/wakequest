@@ -1,0 +1,418 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/core/models/alarm_challenge.dart';
+
+class ChallengeSequenceSection extends StatelessWidget {
+  const ChallengeSequenceSection({
+    super.key,
+    required this.challenges,
+    required this.onChanged,
+  });
+
+  final List<AlarmChallengeConfig> challenges;
+  final ValueChanged<List<AlarmChallengeConfig>> onChanged;
+
+  List<AlarmChallengeConfig> _normalize(List<AlarmChallengeConfig> items) {
+    return [
+      for (var i = 0; i < items.length; i++)
+        items[i].copyWith(sequenceOrder: i + 1),
+    ];
+  }
+
+  void _addChallenge(ChallengeType type) {
+    final nextId = challenges.isEmpty
+        ? 1
+        : challenges.map((c) => c.id).reduce((a, b) => a > b ? a : b) + 1;
+    final nextList = [
+      ...challenges,
+      AlarmChallengeConfig(
+        id: nextId,
+        type: type,
+        difficulty: ChallengeDifficulty.medium,
+        sequenceOrder: challenges.length + 1,
+      ),
+    ];
+    onChanged(_normalize(nextList));
+  }
+
+  void _removeAt(int index) {
+    final nextList = [...challenges]..removeAt(index);
+    onChanged(_normalize(nextList));
+  }
+
+  void _move(int index, int delta) {
+    final target = index + delta;
+    if (target < 0 || target >= challenges.length) return;
+    final nextList = [...challenges];
+    final item = nextList.removeAt(index);
+    nextList.insert(target, item);
+    onChanged(_normalize(nextList));
+  }
+
+  void _setDifficulty(int index, ChallengeDifficulty difficulty) {
+    final nextList = [...challenges];
+    nextList[index] = nextList[index].copyWith(difficulty: difficulty);
+    onChanged(_normalize(nextList));
+  }
+
+  Future<void> _openAddChallengeSheet(BuildContext context) async {
+    final picked = await showModalBottomSheet<ChallengeType>(
+      context: context,
+      backgroundColor: WakeQuestColors.surfaceDark,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: WakeQuestColors.borderDark,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Tambah Tantangan Bangun',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: WakeQuestColors.textPrimaryDark,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Kamu bisa menggabungkan beberapa tantangan berurutan. Emergency Stop tetap selalu tersedia di layar alarm.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: WakeQuestColors.textSecondaryDark,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              for (final type in ChallengeType.values) ...[
+                _ChallengePickerOptionTile(
+                  type: type,
+                  alreadyCount: challenges.where((c) => c.type == type).length,
+                  onTap: () => Navigator.of(context).pop(type),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (picked != null) {
+      _addChallenge(picked);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (challenges.isEmpty)
+          Container(
+            key: const Key('challenge-empty-box'),
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: WakeQuestColors.bgDark.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: WakeQuestColors.borderDark),
+            ),
+            child: const Text(
+              'Belum ada tantangan. Alarm akan langsung berhenti saat dimatikan. Tambahkan 1 atau beberapa tantangan berurutan.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: WakeQuestColors.textSecondaryDark,
+                height: 1.4,
+              ),
+            ),
+          )
+        else ...[
+          Text(
+            challenges.length == 1
+                ? '1 tantangan aktif saat alarm berbunyi:'
+                : '${challenges.length} tantangan dijalankan berurutan:',
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: WakeQuestColors.textSecondaryDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (var i = 0; i < challenges.length; i++) ...[
+            _ChallengeSequenceCard(
+              index: i,
+              total: challenges.length,
+              item: challenges[i],
+              onMoveUp: i > 0 ? () => _move(i, -1) : null,
+              onMoveDown: i < challenges.length - 1 ? () => _move(i, 1) : null,
+              onRemove: () => _removeAt(i),
+              onDifficultyChanged: (diff) => _setDifficulty(i, diff),
+            ),
+            if (i < challenges.length - 1) const SizedBox(height: 10),
+          ],
+        ],
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            key: const Key('add-challenge-button'),
+            onPressed: () => _openAddChallengeSheet(context),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: WakeQuestColors.accentSoft,
+              side: BorderSide(
+                color: WakeQuestColors.accent.withValues(alpha: 0.45),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: Text(
+              challenges.isEmpty
+                  ? 'Tambah Tantangan'
+                  : 'Tambah Tantangan Berikutnya',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ChallengeSequenceCard extends StatelessWidget {
+  const _ChallengeSequenceCard({
+    required this.index,
+    required this.total,
+    required this.item,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    required this.onRemove,
+    required this.onDifficultyChanged,
+  });
+
+  final int index;
+  final int total;
+  final AlarmChallengeConfig item;
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveDown;
+  final VoidCallback onRemove;
+  final ValueChanged<ChallengeDifficulty> onDifficultyChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: Key('challenge-step-$index'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: WakeQuestColors.bgDark.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: WakeQuestColors.accent.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: WakeQuestColors.accent.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '${index + 1}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: WakeQuestColors.accentSoft,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Icon(
+                item.type.icon,
+                size: 18,
+                color: WakeQuestColors.accentSoft,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  item.type.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: WakeQuestColors.textPrimaryDark,
+                  ),
+                ),
+              ),
+              if (total > 1) ...[
+                IconButton(
+                  key: Key('challenge-up-$index'),
+                  onPressed: onMoveUp,
+                  tooltip: 'Naikkan urutan',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                ),
+                IconButton(
+                  key: Key('challenge-down-$index'),
+                  onPressed: onMoveDown,
+                  tooltip: 'Turunkan urutan',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                ),
+              ],
+              IconButton(
+                key: Key('challenge-remove-$index'),
+                onPressed: onRemove,
+                tooltip: 'Hapus tantangan',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: WakeQuestColors.emergencyRed,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            item.type.description,
+            style: const TextStyle(
+              fontSize: 12,
+              color: WakeQuestColors.textSecondaryDark,
+            ),
+          ),
+          if (item.type.supportsDifficulty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final diff in ChallengeDifficulty.values)
+                  ChoiceChip(
+                    key: Key('challenge-diff-$index-${diff.name}'),
+                    label: Text(diff.label),
+                    selected: item.difficulty == diff,
+                    onSelected: (_) => onDifficultyChanged(diff),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ChallengePickerOptionTile extends StatelessWidget {
+  const _ChallengePickerOptionTile({
+    required this.type,
+    required this.alreadyCount,
+    required this.onTap,
+  });
+
+  final ChallengeType type;
+  final int alreadyCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: WakeQuestColors.bgDark.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        key: Key('pick-challenge-${type.name}'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: WakeQuestColors.borderDark),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: WakeQuestColors.accent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(type.icon, color: WakeQuestColors.accentSoft),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            type.title,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: WakeQuestColors.textPrimaryDark,
+                            ),
+                          ),
+                        ),
+                        if (alreadyCount > 0) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            '($alreadyCount dipilih)',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: WakeQuestColors.accentSoft,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      type.description,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: WakeQuestColors.textSecondaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.add_circle_outline_rounded,
+                color: WakeQuestColors.accentSoft,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
