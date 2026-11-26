@@ -6,6 +6,7 @@ import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
 import 'package:wakequest/core/repositories/sqlite_alarm_repository.dart';
+import 'package:wakequest/core/services/alarm_reschedule_service.dart';
 import 'package:wakequest/core/services/exact_alarm_permission_service.dart';
 import 'package:wakequest/core/services/native_alarm_scheduler.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_form_page.dart';
@@ -32,6 +33,12 @@ Future<void> main() async {
     scheduler: scheduler,
   );
   await alarmRepository.initialize();
+
+  final rescheduleService = AlarmRescheduleService(
+    repository: alarmRepository,
+    scheduler: scheduler,
+  );
+  await rescheduleService.rescheduleAllActive();
 
   final permissionRepository = NativePermissionRepository(
     service: const ExactAlarmPermissionService(),

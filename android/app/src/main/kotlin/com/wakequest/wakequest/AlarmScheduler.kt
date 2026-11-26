@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import org.json.JSONObject
+import java.util.Calendar
 
 data class NativeScheduleResult(
     val scheduled: Boolean,
@@ -173,6 +174,76 @@ object AlarmScheduler {
             }
         }
         return result
+    }
+
+    /**
+     * Recomputes the next valid trigger time in the device's current timezone and
+     * re-registers all persisted schedules after reboot, app update, or time/timezone change.
+     */
+    fun rescheduleAllPersisted(context: Context, nowMillis: Long = System.currentTimeMillis()): Int {
+        val persisted = readAllPersistedSchedules(context)
+        var rescheduled = 0
+        for (payload in persisted) {
+            val nextTrigger = computeNextTriggerMillis(payload, nowMillis)
+            if (nextTrigger == null) {
+                cancelAlarm(context, payload.alarmId)
+                continue
+            }
+            val updated = payload.copy(triggerAtMillis = nextTrigger)
+            val result = scheduleAlarm(context, updated)
+            if (result.scheduled) {
+                rescheduled++
+            }
+        }
+        return rescheduled
+    }
+
+    fun computeNextTriggerMillis(payload: AlarmPayload, nowMillis: Long): Long? {
+        if (payload.quickAlarm && !payload.repeatEnabled) {
+            return if (payload.triggerAtMillis > nowMillis) payload.triggerAtMillis else null
+        }
+
+        val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val base = Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            set(Calendar.HOUR_OF_DAY, payload.hour)
+            set(Calendar.MINUTE, payload.minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        if (!payload.repeatEnabled || payload.daysOfWeek.isEmpty()) {
+            if (base.timeInMillis > nowCal.timeInMillis) {
+                return base.timeInMillis
+            }
+            base.add(Calendar.DAY_OF_YEAR, 1)
+            return base.timeInMillis
+        }
+
+        val validIsoDays = payload.daysOfWeek.filter { it in 1..7 }.toSet()
+        if (validIsoDays.isEmpty()) return null
+
+        for (offset in 0..7) {
+            val candidate = (base.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_YEAR, offset)
+            }
+            val isoDay = calendarDayToIso(candidate.get(Calendar.DAY_OF_WEEK))
+            if (validIsoDays.contains(isoDay) && candidate.timeInMillis > nowCal.timeInMillis) {
+                return candidate.timeInMillis
+            }
+        }
+        return null
+    }
+
+    private fun calendarDayToIso(calendarDay: Int): Int = when (calendarDay) {
+        Calendar.MONDAY -> 1
+        Calendar.TUESDAY -> 2
+        Calendar.WEDNESDAY -> 3
+        Calendar.THURSDAY -> 4
+        Calendar.FRIDAY -> 5
+        Calendar.SATURDAY -> 6
+        Calendar.SUNDAY -> 7
+        else -> 1
     }
 
     private fun persistScheduleRecord(context: Context, payload: AlarmPayload) {
