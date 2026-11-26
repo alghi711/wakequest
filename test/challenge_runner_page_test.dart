@@ -6,6 +6,7 @@ import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
 import 'package:wakequest/features/challenges/presentation/challenge_runner_page.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/math_challenge_panel.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/memory_challenge_panel.dart';
+import 'package:wakequest/features/challenges/presentation/widgets/typing_challenge_panel.dart';
 
 void main() {
   testWidgets(
@@ -22,6 +23,7 @@ void main() {
           ],
           memorySequenceOverride: const [1, 3, 2],
           memoryAutoHide: false,
+          typingSentenceOverride: 'Pagi ini aku bangun segar',
           onCompleted: (r) => result = r,
         ),
       ),
@@ -64,11 +66,14 @@ void main() {
     expect(find.text('Tahap 3/3'), findsOneWidget);
     expect(find.text('Typing Challenge'), findsOneWidget);
 
-    // Complete step 3 -> finishes entire sequence
-    await tester.ensureVisible(
-      find.byKey(const Key('challenge-mock-solve-button')),
+    // Complete step 3 (Typing) -> finishes entire sequence
+    await tester.ensureVisible(find.byKey(const Key('typing-input-field')));
+    await tester.enterText(
+      find.byKey(const Key('typing-input-field')),
+      'pagi ini aku bangun segar',
     );
-    await tester.tap(find.byKey(const Key('challenge-mock-solve-button')));
+    await tester.ensureVisible(find.byKey(const Key('typing-submit-button')));
+    await tester.tap(find.byKey(const Key('typing-submit-button')));
     await tester.pumpAndSettle();
 
     expect(result, isNotNull);
@@ -76,6 +81,52 @@ void main() {
     expect(result!.emergencyStopped, isFalse);
     expect(result!.completedCount, 3);
     expect(result!.totalAttempts, 4);
+  });
+
+  testWidgets(
+      'TypingChallengePanel enforces exact case on hard difficulty and shows character progress',
+      (tester) async {
+    var completed = false;
+    final errors = <String>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: TypingChallengePanel(
+              difficulty: ChallengeDifficulty.hard,
+              sentenceOverride: 'Bangun Pagi!',
+              onCompleted: () => completed = true,
+              onWrongAttempt: errors.add,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Lowercase fails on hard difficulty
+    await tester.enterText(
+      find.byKey(const Key('typing-input-field')),
+      'bangun pagi!',
+    );
+    await tester.tap(find.byKey(const Key('typing-submit-button')));
+    await tester.pumpAndSettle();
+    expect(completed, isFalse);
+    expect(errors.length, 1);
+
+    // Exact match passes
+    await tester.enterText(
+      find.byKey(const Key('typing-input-field')),
+      'Bangun Pagi!',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('12/12 karakter cocok'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('typing-submit-button')));
+    await tester.pumpAndSettle();
+    expect(completed, isTrue);
   });
 
   testWidgets(
