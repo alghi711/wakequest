@@ -28,6 +28,7 @@ abstract class AlarmRepository extends ChangeNotifier {
   Alarm? getById(int id);
   void toggleAlarm(int id, bool enabled);
   Alarm addAlarm(Alarm alarm);
+  Alarm? duplicateAlarm(int id);
   void updateAlarm(Alarm alarm);
   void deleteAlarm(int id);
 }
@@ -85,6 +86,22 @@ class MockAlarmRepository extends AlarmRepository {
     _alarms.add(created);
     notifyListeners();
     return created;
+  }
+
+  @override
+  Alarm? duplicateAlarm(int id) {
+    final source = getById(id);
+    if (source == null) return null;
+    final copyLabel = source.label.trim().isEmpty
+        ? 'Salinan Alarm'
+        : '${source.label.trim()} (Salinan)';
+    return addAlarm(
+      source.copyWith(
+        label: copyLabel,
+        quickAlarm: false,
+        enabled: true,
+      ),
+    );
   }
 
   @override

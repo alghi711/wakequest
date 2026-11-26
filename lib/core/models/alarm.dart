@@ -116,6 +116,41 @@ class Alarm {
     7: 'Min',
   };
 
+  static const Map<int, String> daySingleLetters = {
+    1: 'S',
+    2: 'S',
+    3: 'R',
+    4: 'K',
+    5: 'J',
+    6: 'S',
+    7: 'M',
+  };
+
+  static const Map<String, String> bundledSoundLabels = {
+    'sunrise_chime': 'Sunrise Chime',
+    'morning_breeze': 'Morning Breeze',
+    'classic_bell': 'Classic Bell',
+    'energetic_pulse': 'Energetic Pulse',
+  };
+
+  static const Map<String, String> vibrationLabels = {
+    'OFF': 'Tanpa Getar',
+    'STANDARD': 'Getar Standar',
+    'HEARTBEAT': 'Pola Detak',
+    'STRONG': 'Getar Kuat',
+  };
+
+  String get soundDisplayName {
+    if (soundSource == 'FILE' && soundUri != null && soundUri!.isNotEmpty) {
+      final segments = soundUri!.split('/');
+      return segments.isNotEmpty ? segments.last : 'Audio Kustom';
+    }
+    return bundledSoundLabels[soundUri] ?? 'Sunrise Chime';
+  }
+
+  String get vibrationDisplayName =>
+      vibrationLabels[vibrationPattern] ?? 'Getar Standar';
+
   String get formattedTime {
     final hh = hour.toString().padLeft(2, '0');
     final mm = minute.toString().padLeft(2, '0');

@@ -281,6 +281,20 @@ class _AlarmListPageState extends State<AlarmListPage> {
                                 _showNotWiredHint('Edit Alarm');
                               }
                             },
+                            onDuplicate: () {
+                              final copy =
+                                  widget.repository.duplicateAlarm(alarm.id);
+                              if (copy != null && mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Alarm diduplikat menjadi "${copy.displayLabel}"',
+                                    ),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              }
+                            },
                             onDelete: () => _confirmDelete(alarm),
                           );
                         },

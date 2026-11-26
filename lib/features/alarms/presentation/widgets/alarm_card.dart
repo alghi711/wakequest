@@ -10,6 +10,7 @@ class AlarmCard extends StatelessWidget {
     required this.onToggle,
     required this.onTap,
     required this.onDelete,
+    this.onDuplicate,
   });
 
   final Alarm alarm;
@@ -17,6 +18,7 @@ class AlarmCard extends StatelessWidget {
   final ValueChanged<bool> onToggle;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final VoidCallback? onDuplicate;
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +29,9 @@ class AlarmCard extends StatelessWidget {
     final secondaryTextColor = isEnabled
         ? WakeQuestColors.textSecondaryDark
         : WakeQuestColors.textSecondaryDark.withValues(alpha: 0.5);
+
+    final sortedChallenges = [...alarm.challenges]
+      ..sort((a, b) => a.sequenceOrder.compareTo(b.sequenceOrder));
 
     return Material(
       color: Colors.transparent,
@@ -114,19 +119,22 @@ class AlarmCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 10),
-                            if (isEnabled)
-                              Flexible(
-                                child: Text(
-                                  alarm.countdownText(now),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: WakeQuestColors.accentSoft,
-                                  ),
+                            Flexible(
+                              child: Text(
+                                isEnabled
+                                    ? alarm.countdownText(now)
+                                    : 'Nonaktif',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: isEnabled
+                                      ? WakeQuestColors.accentSoft
+                                      : secondaryTextColor,
                                 ),
                               ),
+                            ),
                           ],
                         ),
                       ],
@@ -151,12 +159,14 @@ class AlarmCard extends StatelessWidget {
                         onSelected: (value) {
                           if (value == 'edit') {
                             onTap();
+                          } else if (value == 'duplicate') {
+                            onDuplicate?.call();
                           } else if (value == 'delete') {
                             onDelete();
                           }
                         },
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
                             value: 'edit',
                             child: Row(
                               children: [
@@ -166,7 +176,18 @@ class AlarmCard extends StatelessWidget {
                               ],
                             ),
                           ),
-                          PopupMenuItem(
+                          if (onDuplicate != null)
+                            const PopupMenuItem(
+                              value: 'duplicate',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.copy_rounded, size: 18),
+                                  SizedBox(width: 10),
+                                  Text('Duplikat alarm'),
+                                ],
+                              ),
+                            ),
+                          const PopupMenuItem(
                             value: 'delete',
                             child: Row(
                               children: [
@@ -194,17 +215,22 @@ class AlarmCard extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Icon(
-                    Icons.repeat_rounded,
-                    size: 14,
-                    color: secondaryTextColor,
-                  ),
-                  const SizedBox(width: 6),
                   Expanded(
+                    child: _WeekdayPillRow(
+                      daysOfWeek: alarm.daysOfWeek,
+                      repeatEnabled: alarm.repeatEnabled && !alarm.quickAlarm,
+                      enabled: isEnabled,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
                     child: Text(
                       alarm.daysSummary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: secondaryTextColor,
                       ),
                     ),
@@ -213,10 +239,27 @@ class AlarmCard extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  _InlineMeta(
+                    icon: Icons.music_note_rounded,
+                    text: alarm.soundDisplayName,
+                    color: secondaryTextColor,
+                  ),
+                  _InlineMeta(
+                    icon: Icons.vibration_rounded,
+                    text: alarm.vibrationDisplayName,
+                    color: secondaryTextColor,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  if (alarm.challenges.isEmpty)
+                  if (sortedChallenges.isEmpty)
                     _FeatureBadge(
                       icon: Icons.touch_app_rounded,
                       label: 'Tanpa tantangan',
@@ -224,17 +267,19 @@ class AlarmCard extends StatelessWidget {
                       enabled: isEnabled,
                     )
                   else
-                    for (final challenge in alarm.challenges)
+                    for (var i = 0; i < sortedChallenges.length; i++)
                       _FeatureBadge(
-                        icon: challenge.type.icon,
-                        label: challenge.badgeLabel,
+                        icon: sortedChallenges[i].type.icon,
+                        label: sortedChallenges.length > 1
+                            ? '${i + 1}. ${sortedChallenges[i].badgeLabel}'
+                            : sortedChallenges[i].badgeLabel,
                         active: true,
                         enabled: isEnabled,
                       ),
                   if (alarm.gentleWakeEnabled)
                     _FeatureBadge(
                       icon: Icons.volume_up_rounded,
-                      label: 'Gentle Wake',
+                      label: 'Gentle ${alarm.volumeStart}–${alarm.volumeMax}%',
                       active: false,
                       enabled: isEnabled,
                     ),
@@ -248,7 +293,8 @@ class AlarmCard extends StatelessWidget {
                   if (alarm.snoozeMax > 0)
                     _FeatureBadge(
                       icon: Icons.snooze_rounded,
-                      label: 'Snooze ${alarm.snoozeDurationMin}m ×${alarm.snoozeMax}',
+                      label:
+                          'Snooze ${alarm.snoozeDurationMin}m ×${alarm.snoozeMax}',
                       active: false,
                       enabled: isEnabled,
                     ),
@@ -258,6 +304,96 @@ class AlarmCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _WeekdayPillRow extends StatelessWidget {
+  const _WeekdayPillRow({
+    required this.daysOfWeek,
+    required this.repeatEnabled,
+    required this.enabled,
+  });
+
+  final List<int> daysOfWeek;
+  final bool repeatEnabled;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeSet = repeatEnabled ? daysOfWeek.toSet() : const <int>{};
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var day = 1; day <= 7; day++) ...[
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: activeSet.contains(day)
+                  ? (enabled
+                      ? WakeQuestColors.accent.withValues(alpha: 0.22)
+                      : WakeQuestColors.surfaceElevatedDark)
+                  : WakeQuestColors.bgDark.withValues(alpha: 0.45),
+              border: Border.all(
+                color: activeSet.contains(day)
+                    ? (enabled
+                        ? WakeQuestColors.accent.withValues(alpha: 0.65)
+                        : WakeQuestColors.borderDark)
+                    : WakeQuestColors.borderDark.withValues(alpha: 0.4),
+              ),
+            ),
+            child: Text(
+              Alarm.daySingleLetters[day] ?? '',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: activeSet.contains(day)
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+                color: activeSet.contains(day)
+                    ? (enabled
+                        ? WakeQuestColors.accentSoft
+                        : WakeQuestColors.textSecondaryDark)
+                    : WakeQuestColors.textSecondaryDark.withValues(alpha: 0.45),
+              ),
+            ),
+          ),
+          if (day < 7) const SizedBox(width: 4),
+        ],
+      ],
+    );
+  }
+}
+
+class _InlineMeta extends StatelessWidget {
+  const _InlineMeta({
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13.5, color: color),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 12,
+            color: color,
+          ),
+        ),
+      ],
     );
   }
 }
