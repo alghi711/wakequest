@@ -4,6 +4,7 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
 import 'package:wakequest/features/ringing/presentation/alarm_ring_page.dart';
+import 'package:wakequest/features/ringing/presentation/widgets/wakeup_check_dialog.dart';
 
 void main() {
   testWidgets(
@@ -213,5 +214,45 @@ void main() {
     await tester.tap(find.byKey(const Key('ring-snooze-button')));
     await tester.pumpAndSettle();
     expect(snoozeCalls, 2);
+  });
+
+  testWidgets(
+      'WakeUpCheckDialog confirms awake state and supports timeout re-ring simulation',
+      (tester) async {
+    final fixedNow = DateTime(2026, 11, 26, 5, 35, 0);
+    final outcomes = <WakeUpCheckOutcome>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: AlarmRingPage(
+          initialNow: fixedNow,
+          onWakeUpCheckResult: outcomes.add,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('ring-wakeup-check-banner')), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('ring-wakeup-check-preview-button')),
+    );
+    await tester.tap(find.byKey(const Key('ring-wakeup-check-preview-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('wakeup-check-dialog')), findsOneWidget);
+    expect(find.text('00:30'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('wakeup-check-confirm-button')));
+    await tester.pumpAndSettle();
+    expect(outcomes.last, WakeUpCheckOutcome.confirmedAwake);
+
+    // Reopen and simulate timeout -> re-ring outcome
+    await tester.tap(find.byKey(const Key('ring-wakeup-check-preview-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('wakeup-check-timeout-sim-button')));
+    await tester.pumpAndSettle();
+    expect(outcomes.last, WakeUpCheckOutcome.timedOutReRing);
   });
 }

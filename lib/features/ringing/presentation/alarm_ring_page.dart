@@ -8,6 +8,7 @@ import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/emergency_stop_control.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/gentle_wake_panel.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/smart_snooze_control.dart';
+import 'package:wakequest/features/ringing/presentation/widgets/wakeup_check_dialog.dart';
 
 enum AlarmRingAction {
   startChallenge,
@@ -37,6 +38,7 @@ class AlarmRingPage extends StatefulWidget {
     this.onDismissDirect,
     this.onSnooze,
     this.onEmergencyStop,
+    this.onWakeUpCheckResult,
   });
 
   /// Active ringing session; defaults to [AlarmRingSession.mockSample] when omitted.
@@ -49,6 +51,7 @@ class AlarmRingPage extends StatefulWidget {
   final ValueChanged<AlarmRingSession>? onDismissDirect;
   final ValueChanged<AlarmRingSession>? onSnooze;
   final ValueChanged<AlarmRingSession>? onEmergencyStop;
+  final ValueChanged<WakeUpCheckOutcome>? onWakeUpCheckResult;
 
   @override
   State<AlarmRingPage> createState() => _AlarmRingPageState();
@@ -102,6 +105,28 @@ class _AlarmRingPageState extends State<AlarmRingPage> {
 
   void _toggleRampPause() {
     setState(() => _isRampPaused = !_isRampPaused);
+  }
+
+  Future<void> _openWakeUpCheckPreview() async {
+    final outcome = await WakeUpCheckDialog.show(
+      context,
+      alarmLabel: _session.alarm.displayLabel,
+      delayMinutes: _session.alarm.wakeupCheckDelayMin,
+      autoTick: widget.initialNow == null,
+    );
+    if (outcome == null || !mounted) return;
+    widget.onWakeUpCheckResult?.call(outcome);
+    final msg = outcome == WakeUpCheckOutcome.confirmedAwake
+        ? 'Konfirmasi bangun berhasil — alarm tidak akan berbunyi ulang.'
+        : 'Tidak merespons Wake-up Check — alarm berbunyi kembali!';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   void _handlePrimaryAction() {
@@ -339,6 +364,55 @@ class _AlarmRingPageState extends State<AlarmRingPage> {
                     onStepVolume: () => _stepGentleWakeVolume(10),
                     onToggleRampPause: _toggleRampPause,
                   ),
+                  if (alarm.wakeupCheckDelayMin > 0) ...[
+                    const SizedBox(height: 12),
+                    BrutalBox(
+                      key: const Key('ring-wakeup-check-banner'),
+                      color: WakeQuestColors.card,
+                      radius: 14,
+                      shadowOffset: const Offset(3, 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          const BrutalIconSquare(
+                            icon: Icons.verified_user_rounded,
+                            color: WakeQuestColors.popLime,
+                            size: 34,
+                            iconSize: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Wake-up Check aktif (+${alarm.wakeupCheckDelayMin} menit)',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: WakeQuestColors.ink,
+                              ),
+                            ),
+                          ),
+                          OutlinedButton(
+                            key: const Key('ring-wakeup-check-preview-button'),
+                            onPressed: _openWakeUpCheckPreview,
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              minimumSize: const Size(0, 34),
+                            ),
+                            child: const Text(
+                              'Uji Cek',
+                              style: TextStyle(fontSize: 11.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
 
                   // Challenge queue summary card
