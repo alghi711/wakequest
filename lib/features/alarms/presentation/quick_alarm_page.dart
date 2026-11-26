@@ -6,17 +6,21 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/core/models/quick_alarm_request.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
+import 'package:wakequest/core/services/quick_alarm_scheduler_service.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/quick_duration_presets.dart';
 
 class QuickAlarmPage extends StatefulWidget {
   const QuickAlarmPage({
     super.key,
     required this.repository,
+    this.quickAlarmService,
     this.initialNow,
   });
 
   final AlarmRepository repository;
+  final QuickAlarmSchedulerService? quickAlarmService;
   final DateTime? initialNow;
 
   @override
@@ -189,6 +193,39 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
     );
 
     if (confirmed == true && mounted) {
+      final service = widget.quickAlarmService;
+      if (service != null) {
+        final targetForUndo = alarm.nextTriggerDateTime(_now) ??
+            DateTime(
+              _now.year,
+              _now.month,
+              _now.day,
+              alarm.hour,
+              alarm.minute,
+            );
+        await service.cancelQuickAlarmDetailed(alarm.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Alarm cepat "${alarm.displayLabel}" dibatalkan'),
+              behavior: SnackBarBehavior.floating,
+              action: SnackBarAction(
+                label: 'Urungkan',
+                onPressed: () {
+                  unawaited(
+                    service.restoreCancelledQuickAlarm(
+                      QuickAlarmRecord(alarm: alarm, targetTime: targetForUndo),
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+        return;
+      }
+
       widget.repository.deleteAlarm(alarm.id);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -205,7 +242,7 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
     }
   }
 
-  void _startQuickAlarm() {
+  Future<void> _startQuickAlarm() async {
     if (!_isDurationValid) return;
 
     final target = _targetTime;
@@ -215,6 +252,31 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
         : (_selectedScenarioHint != null
             ? '$_selectedScenarioHint (${_formatDuration(_totalMinutes)})'
             : 'Quick Alarm (${_formatDuration(_totalMinutes)})');
+
+    final service = widget.quickAlarmService;
+    if (service != null) {
+      final draft = QuickAlarmDraft(
+        durationMinutes: _totalMinutes,
+        label: label,
+        enableMathChallenge: _enableMathChallenge,
+      );
+      final outcome = await service.scheduleQuickAlarm(draft, reference: _now);
+      if (!mounted) return;
+      final created = outcome.record.alarm;
+      final msg = outcome.fallbackAdvisory == null
+          ? '${created.displayLabel} dijadwalkan pukul ${created.formattedTime}'
+          : '${created.displayLabel} dijadwalkan pukul ${created.formattedTime} · ${outcome.fallbackAdvisory}';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      Navigator.of(context).pop(created);
+      return;
+    }
 
     final created = widget.repository.addAlarm(
       Alarm(

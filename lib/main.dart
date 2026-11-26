@@ -5,10 +5,12 @@ import 'package:wakequest/core/database/wakequest_database.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
+import 'package:wakequest/core/repositories/quick_alarm_repository.dart';
 import 'package:wakequest/core/repositories/sqlite_alarm_repository.dart';
 import 'package:wakequest/core/services/alarm_reschedule_service.dart';
 import 'package:wakequest/core/services/exact_alarm_permission_service.dart';
 import 'package:wakequest/core/services/native_alarm_scheduler.dart';
+import 'package:wakequest/core/services/quick_alarm_scheduler_service.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_form_page.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_list_page.dart';
 import 'package:wakequest/features/alarms/presentation/quick_alarm_page.dart';
@@ -45,10 +47,16 @@ Future<void> main() async {
   );
   await permissionRepository.refresh();
 
+  final quickAlarmService = QuickAlarmSchedulerService(
+    repository: QuickAlarmRepository(alarmRepository: alarmRepository),
+    scheduler: scheduler,
+  );
+
   runApp(
     WakeQuestApp(
       alarmRepository: alarmRepository,
       permissionRepository: permissionRepository,
+      quickAlarmService: quickAlarmService,
     ),
   );
 }
@@ -58,10 +66,12 @@ class WakeQuestApp extends StatelessWidget {
     super.key,
     required this.alarmRepository,
     this.permissionRepository,
+    this.quickAlarmService,
   });
 
   final AlarmRepository alarmRepository;
   final PermissionRepository? permissionRepository;
+  final QuickAlarmSchedulerService? quickAlarmService;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +82,7 @@ class WakeQuestApp extends StatelessWidget {
       home: _WakeQuestHome(
         alarmRepository: alarmRepository,
         permissionRepository: permissionRepository,
+        quickAlarmService: quickAlarmService,
       ),
     );
   }
@@ -81,10 +92,12 @@ class _WakeQuestHome extends StatefulWidget {
   const _WakeQuestHome({
     required this.alarmRepository,
     this.permissionRepository,
+    this.quickAlarmService,
   });
 
   final AlarmRepository alarmRepository;
   final PermissionRepository? permissionRepository;
+  final QuickAlarmSchedulerService? quickAlarmService;
 
   @override
   State<_WakeQuestHome> createState() => _WakeQuestHomeState();
@@ -173,7 +186,10 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
   Future<void> _openQuickAlarm(BuildContext context) async {
     await Navigator.of(context).push<Alarm>(
       MaterialPageRoute(
-        builder: (_) => QuickAlarmPage(repository: widget.alarmRepository),
+        builder: (_) => QuickAlarmPage(
+          repository: widget.alarmRepository,
+          quickAlarmService: widget.quickAlarmService,
+        ),
       ),
     );
   }
