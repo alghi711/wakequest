@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -41,6 +42,9 @@ class MainActivity : FlutterActivity() {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         }
+        // Keep screen gently awake during alarm without ever using SYSTEM_ALERT_WINDOW
+        // or lockTaskMode, preserving full Android power/emergency dialer access.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val label = launchIntent.getStringExtra(AlarmScheduler.EXTRA_ALARM_LABEL).orEmpty()
         val fullScreenGranted = launchIntent.getBooleanExtra(
@@ -223,6 +227,28 @@ class MainActivity : FlutterActivity() {
 
                     "getVibrationStatus" -> {
                         result.success(AlarmForegroundService.getVibrationStatus())
+                    }
+
+                    "getOverlaySafetyPolicy" -> {
+                        result.success(
+                            mapOf(
+                                "usesSystemAlertWindow" to false,
+                                "usesLockTaskMode" to false,
+                                "blocksHardwareEmergencyKeys" to false,
+                                "blocksSystemNavigation" to false,
+                                "usesFullScreenActivityOnly" to true,
+                                "emergencyStopAlwaysVisible" to true
+                            )
+                        )
+                    }
+
+                    "releaseAlarmWindowFlags" -> {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                            setShowWhenLocked(false)
+                            setTurnScreenOn(false)
+                        }
+                        result.success(true)
                     }
 
                     "startAlarmForegroundService" -> {
