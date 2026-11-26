@@ -4,7 +4,9 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -17,6 +19,40 @@ class MainActivity : FlutterActivity() {
     }
 
     private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+    private var pendingAlarmLaunch: Map<String, Any>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        handleAlarmLaunchIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAlarmLaunchIntent(intent)
+    }
+
+    private fun handleAlarmLaunchIntent(launchIntent: Intent?) {
+        if (launchIntent?.action != AlarmForegroundService.ACTION_OPEN_ALARM_SCREEN) return
+        val alarmId = launchIntent.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1)
+        if (alarmId <= 0) return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
+
+        val label = launchIntent.getStringExtra(AlarmScheduler.EXTRA_ALARM_LABEL).orEmpty()
+        val fullScreenGranted = launchIntent.getBooleanExtra(
+            AlarmForegroundService.EXTRA_FULL_SCREEN_GRANTED,
+            true
+        )
+        pendingAlarmLaunch = mapOf(
+            "alarmId" to alarmId,
+            "label" to label,
+            "fullScreenGranted" to fullScreenGranted
+        )
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -103,6 +139,53 @@ class MainActivity : FlutterActivity() {
                                 )
                             }
                         result.success(persisted)
+                    }
+
+                    "canUseFullScreenIntent" -> {
+                        result.success(
+                            AlarmForegroundService.canUseFullScreenIntent(applicationContext)
+                        )
+                    }
+
+                    "triggerFullScreenNotification" -> {
+                        val alarmId = call.argument<Int>("alarmId") ?: -1
+                        val label = call.argument<String>("label").orEmpty()
+                        val vibration = call.argument<String>("vibrationPattern") ?: "STANDARD"
+                        if (alarmId <= 0) {
+                            result.error("INVALID_ARGS", "alarmId must be > 0", null)
+                            return@setMethodCallHandler
+                        }
+                        val fullScreenAllowed =
+                            AlarmForegroundService.canUseFullScreenIntent(applicationContext)
+                        val serviceIntent = Intent(
+                            applicationContext,
+                            AlarmForegroundService::class.java
+                        ).apply {
+                            action = AlarmScheduler.ACTION_ALARM_TRIGGER
+                            putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
+                            putExtra(AlarmScheduler.EXTRA_ALARM_LABEL, label)
+                            putExtra(AlarmScheduler.EXTRA_VIBRATION_PATTERN, vibration)
+                        }
+                        ContextCompat.startForegroundService(applicationContext, serviceIntent)
+                        result.success(
+                            mapOf(
+                                "shown" to true,
+                                "usedFullScreenIntent" to fullScreenAllowed,
+                                "emergencyActionAttached" to true
+                            )
+                        )
+                    }
+
+                    "getPendingAlarmLaunch" -> {
+                        val payload = pendingAlarmLaunch
+                        pendingAlarmLaunch = null
+                        result.success(payload)
+                    }
+
+                    "consumeLastEmergencyStopEvent" -> {
+                        result.success(
+                            AlarmForegroundService.consumeEmergencyStopEvent(applicationContext)
+                        )
                     }
 
                     else -> result.notImplemented()

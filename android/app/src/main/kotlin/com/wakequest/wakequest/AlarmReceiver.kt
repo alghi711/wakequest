@@ -18,6 +18,13 @@ class AlarmReceiver : BroadcastReceiver() {
 
             AlarmScheduler.ACTION_EMERGENCY_STOP,
             AlarmScheduler.ACTION_STOP_ALARM -> {
+                val alarmId = intent.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1)
+                if (intent.action == AlarmScheduler.ACTION_EMERGENCY_STOP && alarmId > 0) {
+                    AlarmForegroundService.recordEmergencyStopEvent(
+                        context.applicationContext,
+                        alarmId
+                    )
+                }
                 val stopIntent = Intent(context, AlarmForegroundService::class.java).apply {
                     action = intent.action
                     putExtras(intent)

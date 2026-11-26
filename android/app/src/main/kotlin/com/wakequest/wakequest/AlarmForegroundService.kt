@@ -18,8 +18,45 @@ import androidx.core.app.NotificationCompat
 class AlarmForegroundService : Service() {
     companion object {
         const val CHANNEL_ID = "wakequest_alarm_channel"
+        const val ACTION_OPEN_ALARM_SCREEN = "com.wakequest.wakequest.OPEN_ALARM_SCREEN"
+        const val EXTRA_FULL_SCREEN_GRANTED = "full_screen_granted"
         private const val NOTIFICATION_ID = 41001
         private const val WAKELOCK_TIMEOUT_MS = 10 * 60 * 1000L
+        private const val ACTIVE_PREFS = "wakequest_active_ring"
+
+        fun canUseFullScreenIntent(context: Context): Boolean {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                nm.canUseFullScreenIntent()
+            } else {
+                true
+            }
+        }
+
+        fun recordEmergencyStopEvent(context: Context, alarmId: Int) {
+            val prefs = context.getSharedPreferences(ACTIVE_PREFS, Context.MODE_PRIVATE)
+            prefs.edit()
+                .putInt("last_emergency_alarm_id", alarmId)
+                .putLong("last_emergency_at_millis", System.currentTimeMillis())
+                .remove("active_alarm_id")
+                .remove("active_alarm_label")
+                .apply()
+        }
+
+        fun consumeEmergencyStopEvent(context: Context): Map<String, Any>? {
+            val prefs = context.getSharedPreferences(ACTIVE_PREFS, Context.MODE_PRIVATE)
+            val alarmId = prefs.getInt("last_emergency_alarm_id", -1)
+            val atMillis = prefs.getLong("last_emergency_at_millis", -1L)
+            if (alarmId <= 0 || atMillis <= 0L) return null
+            prefs.edit()
+                .remove("last_emergency_alarm_id")
+                .remove("last_emergency_at_millis")
+                .apply()
+            return mapOf(
+                "alarmId" to alarmId,
+                "stoppedAtMillis" to atMillis
+            )
+        }
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -29,21 +66,33 @@ class AlarmForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
+        val alarmId = intent?.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1) ?: -1
+
         if (action == AlarmScheduler.ACTION_EMERGENCY_STOP || action == AlarmScheduler.ACTION_STOP_ALARM) {
+            if (action == AlarmScheduler.ACTION_EMERGENCY_STOP && alarmId > 0) {
+                recordEmergencyStopEvent(applicationContext, alarmId)
+            } else {
+                clearActiveState()
+            }
             stopRinging()
             stopSelf()
             return START_NOT_STICKY
         }
 
-        val alarmId = intent?.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1) ?: -1
         val label = intent?.getStringExtra(AlarmScheduler.EXTRA_ALARM_LABEL)
             ?.takeIf { it.isNotBlank() } ?: "WakeQuest Alarm"
         val vibrationPattern = intent?.getStringExtra(AlarmScheduler.EXTRA_VIBRATION_PATTERN)
             ?: "STANDARD"
 
+        val fullScreenAllowed = canUseFullScreenIntent(applicationContext)
+        persistActiveState(alarmId, label, fullScreenAllowed)
+
         ensureNotificationChannel()
         acquireWakeLock()
-        startForeground(NOTIFICATION_ID, buildAlarmNotification(alarmId, label))
+        startForeground(
+            NOTIFICATION_ID,
+            buildAlarmNotification(alarmId, label, fullScreenAllowed)
+        )
         startVibration(vibrationPattern)
 
         return START_STICKY
@@ -51,7 +100,28 @@ class AlarmForegroundService : Service() {
 
     override fun onDestroy() {
         stopRinging()
+        clearActiveState()
         super.onDestroy()
+    }
+
+    private fun persistActiveState(alarmId: Int, label: String, fullScreenAllowed: Boolean) {
+        val prefs = getSharedPreferences(ACTIVE_PREFS, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putInt("active_alarm_id", alarmId)
+            .putString("active_alarm_label", label)
+            .putBoolean("active_full_screen_allowed", fullScreenAllowed)
+            .putLong("active_started_at_millis", System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun clearActiveState() {
+        val prefs = getSharedPreferences(ACTIVE_PREFS, Context.MODE_PRIVATE)
+        prefs.edit()
+            .remove("active_alarm_id")
+            .remove("active_alarm_label")
+            .remove("active_full_screen_allowed")
+            .remove("active_started_at_millis")
+            .apply()
     }
 
     private fun ensureNotificationChannel() {
@@ -74,11 +144,19 @@ class AlarmForegroundService : Service() {
         }
     }
 
-    private fun buildAlarmNotification(alarmId: Int, label: String): Notification {
+    private fun buildAlarmNotification(
+        alarmId: Int,
+        label: String,
+        fullScreenAllowed: Boolean
+    ): Notification {
         val fullScreenIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            action = ACTION_OPEN_ALARM_SCREEN
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
             putExtra(AlarmScheduler.EXTRA_ALARM_LABEL, label)
+            putExtra(EXTRA_FULL_SCREEN_GRANTED, fullScreenAllowed)
         }
         val fullScreenPendingIntent = PendingIntent.getActivity(
             this,
@@ -98,23 +176,38 @@ class AlarmForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(label)
-            .setContentText("Ketuk untuk membuka tantangan atau gunakan Emergency Stop.")
+            .setContentText(
+                if (fullScreenAllowed) {
+                    "Ketuk untuk membuka tantangan atau tekan Hentikan Darurat."
+                } else {
+                    "Mode notifikasi prioritas · Ketuk untuk buka atau Hentikan Darurat."
+                }
+            )
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(fullScreenPendingIntent)
             .addAction(
+                android.R.drawable.ic_lock_idle_alarm,
+                "Buka Alarm",
+                fullScreenPendingIntent
+            )
+            .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
-                "Emergency Stop",
+                "Hentikan Darurat",
                 emergencyPendingIntent
             )
-            .build()
+
+        if (fullScreenAllowed) {
+            builder.setFullScreenIntent(fullScreenPendingIntent, true)
+        }
+
+        return builder.build()
     }
 
     private fun acquireWakeLock() {
