@@ -8,6 +8,7 @@ import 'package:wakequest/features/challenges/presentation/widgets/math_challeng
 import 'package:wakequest/features/challenges/presentation/widgets/memory_challenge_panel.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/puzzle_challenge_panel.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/typing_challenge_panel.dart';
+import 'package:wakequest/features/challenges/state/challenge_run_controller.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/emergency_stop_control.dart';
 
 /// Full-screen WakeQuest Challenge Runner host page.
@@ -17,6 +18,7 @@ class ChallengeRunnerPage extends StatefulWidget {
   const ChallengeRunnerPage({
     super.key,
     this.session,
+    this.controller,
     this.onCompleted,
     this.mathProblemsOverride,
     this.memorySequenceOverride,
@@ -26,6 +28,7 @@ class ChallengeRunnerPage extends StatefulWidget {
   });
 
   final ChallengeRunSession? session;
+  final ChallengeRunController? controller;
   final ValueChanged<ChallengeRunResult>? onCompleted;
   final List<MathProblem>? mathProblemsOverride;
   final List<int>? memorySequenceOverride;
@@ -38,60 +41,46 @@ class ChallengeRunnerPage extends StatefulWidget {
 }
 
 class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
-  late ChallengeRunSession _session;
-  String? _statusMessage;
-  ChallengeFeedbackKind _feedbackKind = ChallengeFeedbackKind.info;
-  int _stepRetryEpoch = 0;
+  late final ChallengeRunController _controller;
+  late final bool _ownsController;
 
   @override
   void initState() {
     super.initState();
-    _session = widget.session ?? ChallengeRunSession.mockSample();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ??
+        ChallengeRunController(initialSession: widget.session);
+  }
+
+  @override
+  void dispose() {
+    if (_ownsController) {
+      _controller.dispose();
+    }
+    super.dispose();
   }
 
   void _completeCurrentStep() {
-    final finishedIndex = _session.currentIndex;
-    final wasLast = _session.isLastStep;
-    final updated = _session.markStepCompleted(finishedIndex);
-
-    setState(() {
-      _session = updated;
-      _stepRetryEpoch = 0;
-      _feedbackKind = ChallengeFeedbackKind.success;
-      _statusMessage = wasLast
-          ? 'Semua tantangan selesai! Alarm berhasil dimatikan.'
-          : 'Tantangan ${finishedIndex + 1} selesai! Lanjut ke tantangan berikutnya.';
-    });
-
-    if (updated.allCompleted) {
-      final result = updated.toResult(emergencyStopped: false);
-      if (widget.onCompleted != null) {
-        widget.onCompleted!(result);
-      } else if (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop(result);
-      }
+    final result = _controller.completeCurrentStep();
+    if (result != null) {
+      _finishWithResult(result);
     }
   }
 
   void _recordWrongAttempt(String feedback) {
-    setState(() {
-      _session = _session.recordAttempt(_session.currentIndex);
-      _feedbackKind = ChallengeFeedbackKind.error;
-      _statusMessage = feedback;
-    });
+    _controller.recordWrongAttempt(feedback);
   }
 
   void _retryCurrentStep() {
-    setState(() {
-      _stepRetryEpoch++;
-      _feedbackKind = ChallengeFeedbackKind.info;
-      _statusMessage =
-          'Tahap ${_session.currentIndex + 1} diulang — silakan coba lagi dengan segar!';
-    });
+    _controller.retryCurrentStep();
   }
 
   void _handleEmergencyStop() {
-    final result = _session.toResult(emergencyStopped: true);
+    final result = _controller.triggerEmergencyStop();
+    _finishWithResult(result);
+  }
+
+  void _finishWithResult(ChallengeRunResult result) {
     if (widget.onCompleted != null) {
       widget.onCompleted!(result);
     } else if (Navigator.of(context).canPop()) {
@@ -110,9 +99,12 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
     };
   }
 
-  Widget _buildChallengeBody(AlarmChallengeConfig active) {
+  Widget _buildChallengeBody(
+    ChallengeRunSession session,
+    AlarmChallengeConfig active,
+  ) {
     final stepKey = ValueKey(
-      'step-${_session.currentIndex}-${active.type.code}-$_stepRetryEpoch',
+      'step-${session.currentIndex}-${active.type.code}-${_controller.stepRetryEpoch}',
     );
     switch (active.type) {
       case ChallengeType.math:
@@ -163,207 +155,216 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final active = _session.currentChallenge;
-    final stepNumber = _session.currentIndex + 1;
-    final accent = _accentForType(active.type);
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final session = _controller.session;
+        final active = session.currentChallenge;
+        final stepNumber = session.currentIndex + 1;
+        final accent = _accentForType(active.type);
+        final statusMessage = _controller.statusMessage;
 
-    return Scaffold(
-      backgroundColor: WakeQuestColors.canvas,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Top header & sequence progress strip
-                  Row(
+        return Scaffold(
+          backgroundColor: WakeQuestColors.canvas,
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      BrutalIconSquare(
-                        icon: Icons.bolt_rounded,
-                        color: WakeQuestColors.popYellow,
-                        size: 42,
-                        iconSize: 22,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Tantangan Bangun',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.4,
-                                color: WakeQuestColors.ink,
-                              ),
+                      // Top header & sequence progress strip
+                      Row(
+                        children: [
+                          const BrutalIconSquare(
+                            icon: Icons.bolt_rounded,
+                            color: WakeQuestColors.popYellow,
+                            size: 42,
+                            iconSize: 22,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Tantangan Bangun',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.4,
+                                    color: WakeQuestColors.ink,
+                                  ),
+                                ),
+                                Text(
+                                  session.alarmLabel,
+                                  key: const Key('challenge-runner-alarm-label'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: WakeQuestColors.inkMuted,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              _session.alarmLabel,
-                              key: const Key('challenge-runner-alarm-label'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: WakeQuestColors.inkMuted,
-                              ),
+                          ),
+                          BrutalTag(
+                            key: const Key('challenge-step-counter'),
+                            label: 'Tahap $stepNumber/${session.totalCount}',
+                            color: WakeQuestColors.popYellow,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Multi-challenge sequence bar
+                      BrutalBox(
+                        key: const Key('challenge-sequence-progress-bar'),
+                        color: WakeQuestColors.card,
+                        radius: 14,
+                        shadowOffset: const Offset(3, 3),
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Progres ${session.completedCount} dari ${session.totalCount} selesai',
+                                  key: const Key('challenge-progress-text'),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: WakeQuestColors.ink,
+                                  ),
+                                ),
+                                Text(
+                                  'Percobaan: ${session.totalAttempts}x',
+                                  key: const Key('challenge-attempts-text'),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: WakeQuestColors.inkMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (var i = 0; i < session.totalCount; i++)
+                                  _SequenceStepChip(
+                                    index: i + 1,
+                                    challenge: session.challenges[i],
+                                    isCompleted:
+                                        session.completedSteps.contains(i),
+                                    isActive: i == session.currentIndex &&
+                                        !session.allCompleted,
+                                  ),
+                              ],
                             ),
                           ],
                         ),
                       ),
-                      BrutalTag(
-                        key: const Key('challenge-step-counter'),
-                        label: 'Tahap $stepNumber/${_session.totalCount}',
-                        color: WakeQuestColors.popYellow,
+                      const SizedBox(height: 16),
+
+                      // Active challenge card
+                      BrutalFolderCard(
+                        key: const Key('active-challenge-card'),
+                        tabColor: accent,
+                        tabLabel:
+                            '${active.type.label.toUpperCase()} · ${active.difficulty.label.toUpperCase()}',
+                        bodyColor: WakeQuestColors.card,
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                BrutalIconSquare(
+                                  icon: active.type.icon,
+                                  color: accent,
+                                  size: 46,
+                                  iconSize: 24,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        active.type.title,
+                                        key: const Key(
+                                          'active-challenge-title',
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w900,
+                                          color: WakeQuestColors.ink,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Tingkat: ${active.difficulty.label} · Urutan #$stepNumber',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: WakeQuestColors.inkMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  key: const Key('challenge-reset-step-button'),
+                                  tooltip: 'Ulangi tahap ini',
+                                  onPressed: _retryCurrentStep,
+                                  icon: const Icon(
+                                    Icons.refresh_rounded,
+                                    color: WakeQuestColors.ink,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Modular challenge body per challenge type
+                            _buildChallengeBody(session, active),
+
+                            if (statusMessage != null) ...[
+                              const SizedBox(height: 12),
+                              ChallengeFeedbackBar(
+                                kind: _controller.feedbackKind,
+                                message: statusMessage,
+                                stepAttempts: _controller.currentStepAttempts,
+                                onRetryChallenge: _retryCurrentStep,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Emergency Stop always available on challenge screen too
+                      EmergencyStopControl(
+                        alarmLabel: session.alarmLabel,
+                        onConfirmedEmergencyStop: _handleEmergencyStop,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-
-                  // Multi-challenge sequence bar
-                  BrutalBox(
-                    key: const Key('challenge-sequence-progress-bar'),
-                    color: WakeQuestColors.card,
-                    radius: 14,
-                    shadowOffset: const Offset(3, 3),
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Progres ${_session.completedCount} dari ${_session.totalCount} selesai',
-                              key: const Key('challenge-progress-text'),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: WakeQuestColors.ink,
-                              ),
-                            ),
-                            Text(
-                              'Percobaan: ${_session.totalAttempts}x',
-                              key: const Key('challenge-attempts-text'),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: WakeQuestColors.inkMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (var i = 0; i < _session.totalCount; i++)
-                              _SequenceStepChip(
-                                index: i + 1,
-                                challenge: _session.challenges[i],
-                                isCompleted:
-                                    _session.completedSteps.contains(i),
-                                isActive: i == _session.currentIndex &&
-                                    !_session.allCompleted,
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Active challenge card
-                  BrutalFolderCard(
-                    key: const Key('active-challenge-card'),
-                    tabColor: accent,
-                    tabLabel:
-                        '${active.type.label.toUpperCase()} · ${active.difficulty.label.toUpperCase()}',
-                    bodyColor: WakeQuestColors.card,
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            BrutalIconSquare(
-                              icon: active.type.icon,
-                              color: accent,
-                              size: 46,
-                              iconSize: 24,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    active.type.title,
-                                    key: const Key('active-challenge-title'),
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w900,
-                                      color: WakeQuestColors.ink,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Tingkat: ${active.difficulty.label} · Urutan #$stepNumber',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: WakeQuestColors.inkMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              key: const Key('challenge-reset-step-button'),
-                              tooltip: 'Ulangi tahap ini',
-                              onPressed: _retryCurrentStep,
-                              icon: const Icon(
-                                Icons.refresh_rounded,
-                                color: WakeQuestColors.ink,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Modular challenge body per challenge type
-                        _buildChallengeBody(active),
-
-                        if (_statusMessage != null) ...[
-                          const SizedBox(height: 12),
-                          ChallengeFeedbackBar(
-                            kind: _feedbackKind,
-                            message: _statusMessage!,
-                            stepAttempts:
-                                _session.attemptsForStep(_session.currentIndex),
-                            onRetryChallenge: _retryCurrentStep,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Emergency Stop always available on challenge screen too
-                  EmergencyStopControl(
-                    alarmLabel: _session.alarmLabel,
-                    onConfirmedEmergencyStop: _handleEmergencyStop,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
