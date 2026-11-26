@@ -3,6 +3,7 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
+import 'package:wakequest/features/challenges/presentation/widgets/challenge_feedback_bar.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/math_challenge_panel.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/memory_challenge_panel.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/puzzle_challenge_panel.dart';
@@ -39,7 +40,8 @@ class ChallengeRunnerPage extends StatefulWidget {
 class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
   late ChallengeRunSession _session;
   String? _statusMessage;
-  bool _statusIsError = false;
+  ChallengeFeedbackKind _feedbackKind = ChallengeFeedbackKind.info;
+  int _stepRetryEpoch = 0;
 
   @override
   void initState() {
@@ -54,7 +56,8 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
 
     setState(() {
       _session = updated;
-      _statusIsError = false;
+      _stepRetryEpoch = 0;
+      _feedbackKind = ChallengeFeedbackKind.success;
       _statusMessage = wasLast
           ? 'Semua tantangan selesai! Alarm berhasil dimatikan.'
           : 'Tantangan ${finishedIndex + 1} selesai! Lanjut ke tantangan berikutnya.';
@@ -73,8 +76,17 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
   void _recordWrongAttempt(String feedback) {
     setState(() {
       _session = _session.recordAttempt(_session.currentIndex);
-      _statusIsError = true;
+      _feedbackKind = ChallengeFeedbackKind.error;
       _statusMessage = feedback;
+    });
+  }
+
+  void _retryCurrentStep() {
+    setState(() {
+      _stepRetryEpoch++;
+      _feedbackKind = ChallengeFeedbackKind.info;
+      _statusMessage =
+          'Tahap ${_session.currentIndex + 1} diulang — silakan coba lagi dengan segar!';
     });
   }
 
@@ -99,7 +111,9 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
   }
 
   Widget _buildChallengeBody(AlarmChallengeConfig active) {
-    final stepKey = ValueKey('step-${_session.currentIndex}-${active.type.code}');
+    final stepKey = ValueKey(
+      'step-${_session.currentIndex}-${active.type.code}-$_stepRetryEpoch',
+    );
     switch (active.type) {
       case ChallengeType.math:
         return MathChallengePanel(
@@ -308,6 +322,15 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
                                 ],
                               ),
                             ),
+                            IconButton(
+                              key: const Key('challenge-reset-step-button'),
+                              tooltip: 'Ulangi tahap ini',
+                              onPressed: _retryCurrentStep,
+                              icon: const Icon(
+                                Icons.refresh_rounded,
+                                color: WakeQuestColors.ink,
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 16),
@@ -317,32 +340,12 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
 
                         if (_statusMessage != null) ...[
                           const SizedBox(height: 12),
-                          Container(
-                            key: const Key('challenge-feedback-banner'),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 9,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _statusIsError
-                                  ? WakeQuestColors.popPink
-                                      .withValues(alpha: 0.25)
-                                  : WakeQuestColors.popLime
-                                      .withValues(alpha: 0.45),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: WakeQuestColors.ink,
-                                width: 1.6,
-                              ),
-                            ),
-                            child: Text(
-                              _statusMessage!,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: WakeQuestColors.ink,
-                              ),
-                            ),
+                          ChallengeFeedbackBar(
+                            kind: _feedbackKind,
+                            message: _statusMessage!,
+                            stepAttempts:
+                                _session.attemptsForStep(_session.currentIndex),
+                            onRetryChallenge: _retryCurrentStep,
                           ),
                         ],
                       ],

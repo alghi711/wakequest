@@ -303,4 +303,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(completed, isTrue);
   });
+
+  testWidgets(
+      'ChallengeFeedbackBar shows escalating hint after 2 misses and supports retry button',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: ChallengeRunnerPage(
+          mathProblemsOverride: const [
+            MathProblem(expression: '5 + 4', answer: 9),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // First wrong answer
+    await tester.ensureVisible(find.byKey(const Key('math-key-1')));
+    await tester.tap(find.byKey(const Key('math-key-1')));
+    await tester.ensureVisible(find.byKey(const Key('math-submit-button')));
+    await tester.tap(find.byKey(const Key('math-submit-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('challenge-retry-hint')), findsNothing);
+
+    // Second wrong answer -> shows escalating hint + retry button
+    await tester.ensureVisible(find.byKey(const Key('math-key-2')));
+    await tester.tap(find.byKey(const Key('math-key-2')));
+    await tester.ensureVisible(find.byKey(const Key('math-submit-button')));
+    await tester.tap(find.byKey(const Key('math-submit-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('challenge-retry-hint')), findsOneWidget);
+    expect(find.text('Percobaan gagal tahap ini: 2x'), findsOneWidget);
+
+    // Tap retry button -> resets current step with info banner
+    await tester.ensureVisible(find.byKey(const Key('challenge-retry-button')));
+    await tester.tap(find.byKey(const Key('challenge-retry-button')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Tahap 1 diulang — silakan coba lagi dengan segar!'),
+      findsOneWidget,
+    );
+  });
 }
