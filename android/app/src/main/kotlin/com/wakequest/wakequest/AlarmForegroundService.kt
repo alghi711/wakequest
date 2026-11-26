@@ -8,6 +8,11 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -30,6 +35,24 @@ class AlarmForegroundService : Service() {
 
         @Volatile
         private var runningInstance: AlarmForegroundService? = null
+
+        fun getGentleWakeStatus(): Map<String, Any> {
+            val instance = runningInstance
+            return mapOf(
+                "active" to (instance != null),
+                "gentleWakeEnabled" to (instance?.gentleWakeEnabled ?: false),
+                "currentVolumePercent" to (instance?.currentVolumePercent ?: 0),
+                "startVolumePercent" to (instance?.startVolumePercent ?: 20),
+                "maxSafeVolumePercent" to (instance?.maxSafeVolumePercent ?: 80),
+                "paused" to (instance?.rampPaused ?: false)
+            )
+        }
+
+        fun setGentleWakePaused(paused: Boolean): Boolean {
+            val instance = runningInstance ?: return false
+            instance.setRampPaused(paused)
+            return true
+        }
 
         fun getForegroundStatus(context: Context): Map<String, Any?> {
             val prefs = context.getSharedPreferences(ACTIVE_PREFS, Context.MODE_PRIVATE)
@@ -83,7 +106,25 @@ class AlarmForegroundService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var vibrator: Vibrator? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var gentleWakeEnabled: Boolean = true
+    private var startVolumePercent: Int = 20
+    private var maxSafeVolumePercent: Int = 80
+    private var currentVolumePercent: Int = 20
+    private var rampPaused: Boolean = false
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val gentleWakeRampRunnable = object : Runnable {
+        override fun run() {
+            if (!gentleWakeEnabled || rampPaused) return
+            if (currentVolumePercent < maxSafeVolumePercent) {
+                currentVolumePercent = (currentVolumePercent + 5).coerceAtMost(maxSafeVolumePercent)
+                applySafePlayerVolume(currentVolumePercent)
+                if (currentVolumePercent < maxSafeVolumePercent) {
+                    mainHandler.postDelayed(this, 3000L)
+                }
+            }
+        }
+    }
     private val watchdogStopRunnable = Runnable {
         stopRinging()
         clearActiveState()
@@ -91,6 +132,14 @@ class AlarmForegroundService : Service() {
     }
 
     fun isWakeLockHeld(): Boolean = wakeLock?.isHeld == true
+
+    fun setRampPaused(paused: Boolean) {
+        rampPaused = paused
+        mainHandler.removeCallbacks(gentleWakeRampRunnable)
+        if (!paused && gentleWakeEnabled && currentVolumePercent < maxSafeVolumePercent) {
+            mainHandler.postDelayed(gentleWakeRampRunnable, 3000L)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -113,6 +162,15 @@ class AlarmForegroundService : Service() {
             ?.takeIf { it.isNotBlank() } ?: "WakeQuest Alarm"
         val vibrationPattern = intent?.getStringExtra(AlarmScheduler.EXTRA_VIBRATION_PATTERN)
             ?: "STANDARD"
+        val soundSource = intent?.getStringExtra(AlarmScheduler.EXTRA_SOUND_SOURCE) ?: "BUNDLED"
+        val soundUri = intent?.getStringExtra(AlarmScheduler.EXTRA_SOUND_URI) ?: "sunrise_chime"
+        gentleWakeEnabled = intent?.getBooleanExtra(AlarmScheduler.EXTRA_GENTLE_WAKE, true) ?: true
+        val rawMax = intent?.getIntExtra(AlarmScheduler.EXTRA_VOLUME_MAX, 80) ?: 80
+        val rawStart = intent?.getIntExtra(AlarmScheduler.EXTRA_VOLUME_START, 20) ?: 20
+        maxSafeVolumePercent = rawMax.coerceIn(10, 95)
+        startVolumePercent = rawStart.coerceIn(5, maxSafeVolumePercent)
+        currentVolumePercent = if (gentleWakeEnabled) startVolumePercent else maxSafeVolumePercent
+        rampPaused = false
 
         runningInstance = this
         val fullScreenAllowed = canUseFullScreenIntent(applicationContext)
@@ -131,6 +189,7 @@ class AlarmForegroundService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        startAlarmAudioWithGentleWake(soundSource, soundUri)
         startVibration(vibrationPattern)
 
         // Bounded safety watchdog ensures WakeLock/service never runs indefinitely
@@ -296,7 +355,61 @@ class AlarmForegroundService : Service() {
         }
     }
 
+    private fun startAlarmAudioWithGentleWake(soundSource: String, soundUri: String) {
+        stopAudioPlayer()
+        val uri: Uri? = if (soundSource == "CUSTOM" && soundUri.isNotBlank()) {
+            runCatching { Uri.parse(soundUri) }.getOrNull()
+        } else {
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        }
+        if (uri == null) return
+
+        try {
+            val player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setDataSource(applicationContext, uri)
+                isLooping = true
+                prepare()
+            }
+            mediaPlayer = player
+            applySafePlayerVolume(currentVolumePercent)
+            player.start()
+            if (gentleWakeEnabled && currentVolumePercent < maxSafeVolumePercent) {
+                mainHandler.removeCallbacks(gentleWakeRampRunnable)
+                mainHandler.postDelayed(gentleWakeRampRunnable, 3000L)
+            }
+        } catch (_: Exception) {
+            stopAudioPlayer()
+        }
+    }
+
+    private fun applySafePlayerVolume(percent: Int) {
+        val safePercent = percent.coerceIn(5, maxSafeVolumePercent)
+        val normalized = (safePercent / 100.0f).coerceIn(0.05f, 0.95f)
+        mediaPlayer?.setVolume(normalized, normalized)
+    }
+
+    private fun stopAudioPlayer() {
+        mainHandler.removeCallbacks(gentleWakeRampRunnable)
+        runCatching {
+            mediaPlayer?.let { player ->
+                if (player.isPlaying) {
+                    player.stop()
+                }
+                player.release()
+            }
+        }
+        mediaPlayer = null
+    }
+
     private fun stopRinging() {
+        stopAudioPlayer()
         vibrator?.cancel()
         if (wakeLock?.isHeld == true) {
             wakeLock?.release()

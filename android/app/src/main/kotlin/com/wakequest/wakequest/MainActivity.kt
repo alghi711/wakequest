@@ -194,6 +194,15 @@ class MainActivity : FlutterActivity() {
                         )
                     }
 
+                    "getGentleWakeStatus" -> {
+                        result.success(AlarmForegroundService.getGentleWakeStatus())
+                    }
+
+                    "setGentleWakePaused" -> {
+                        val paused = call.argument<Boolean>("paused") ?: false
+                        result.success(AlarmForegroundService.setGentleWakePaused(paused))
+                    }
+
                     "startAlarmForegroundService" -> {
                         val alarmId = call.argument<Int>("alarmId") ?: -1
                         if (alarmId <= 0) {
