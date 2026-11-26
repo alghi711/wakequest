@@ -1,17 +1,47 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/core/database/wakequest_database.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
+import 'package:wakequest/core/repositories/sqlite_alarm_repository.dart';
+import 'package:wakequest/core/services/exact_alarm_permission_service.dart';
+import 'package:wakequest/core/services/native_alarm_scheduler.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_form_page.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_list_page.dart';
 import 'package:wakequest/features/alarms/presentation/quick_alarm_page.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  if (kIsWeb) {
+    runApp(
+      WakeQuestApp(
+        alarmRepository: MockAlarmRepository(),
+        permissionRepository: MockPermissionRepository(),
+      ),
+    );
+    return;
+  }
+
+  final database = WakeQuestDatabase();
+  const scheduler = NativeAlarmScheduler();
+  final alarmRepository = SqliteAlarmRepository(
+    database: database,
+    scheduler: scheduler,
+  );
+  await alarmRepository.initialize();
+
+  final permissionRepository = NativePermissionRepository(
+    service: const ExactAlarmPermissionService(),
+  );
+  await permissionRepository.refresh();
+
   runApp(
     WakeQuestApp(
-      alarmRepository: MockAlarmRepository(),
-      permissionRepository: MockPermissionRepository(),
+      alarmRepository: alarmRepository,
+      permissionRepository: permissionRepository,
     ),
   );
 }

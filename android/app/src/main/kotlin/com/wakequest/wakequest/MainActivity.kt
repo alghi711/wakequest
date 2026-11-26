@@ -7,6 +7,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     companion object {
         private const val ALARM_CHANNEL = "com.wakequest.wakequest/alarm_scheduler"
+        private const val PERMISSION_CHANNEL = "com.wakequest.wakequest/permissions"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -51,6 +52,22 @@ class MainActivity : FlutterActivity() {
 
                     "canScheduleExactAlarms" -> {
                         result.success(AlarmScheduler.canScheduleExactAlarms(applicationContext))
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PERMISSION_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "checkPermissions" -> {
+                        result.success(PermissionChecker.checkAll(applicationContext))
+                    }
+
+                    "openPermissionSettings" -> {
+                        val type = call.argument<String>("type").orEmpty()
+                        result.success(PermissionChecker.openPermissionSettings(applicationContext, type))
                     }
 
                     else -> result.notImplemented()
