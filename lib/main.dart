@@ -5,6 +5,7 @@ import 'package:wakequest/core/repositories/alarm_repository.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_form_page.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_list_page.dart';
+import 'package:wakequest/features/alarms/presentation/quick_alarm_page.dart';
 
 void main() {
   runApp(
@@ -104,12 +105,21 @@ class _WakeQuestHome extends StatelessWidget {
     }
   }
 
+  Future<void> _openQuickAlarm(BuildContext context) async {
+    await Navigator.of(context).push<Alarm>(
+      MaterialPageRoute(
+        builder: (_) => QuickAlarmPage(repository: alarmRepository),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlarmListPage(
       repository: alarmRepository,
       permissionRepository: permissionRepository,
       onCreateAlarm: () => _openAlarmForm(context),
+      onCreateQuickAlarm: () => _openQuickAlarm(context),
       onEditAlarm: (alarm) => _openAlarmForm(context, existing: alarm),
     );
   }
