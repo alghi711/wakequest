@@ -21,6 +21,14 @@ void main() {
 
     expect(repository.getById(1)?.enabled, isFalse);
     expect(find.text('2 aktif dari 4 alarm'), findsOneWidget);
+    expect(find.textContaining('dinonaktifkan'), findsOneWidget);
+
+    // Undo toggle via snackbar action
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+
+    expect(repository.getById(1)?.enabled, isTrue);
+    expect(find.text('3 aktif dari 4 alarm'), findsOneWidget);
   });
 
   testWidgets('AlarmListPage filters quick alarms', (WidgetTester tester) async {

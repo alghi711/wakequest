@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
@@ -143,10 +144,19 @@ class AlarmCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Switch(
-                        key: Key('alarm-switch-${alarm.id}'),
-                        value: isEnabled,
-                        onChanged: onToggle,
+                      Semantics(
+                        label: isEnabled
+                            ? 'Nonaktifkan alarm ${alarm.displayLabel}'
+                            : 'Aktifkan alarm ${alarm.displayLabel}',
+                        toggled: isEnabled,
+                        child: Switch(
+                          key: Key('alarm-switch-${alarm.id}'),
+                          value: isEnabled,
+                          onChanged: (value) {
+                            HapticFeedback.selectionClick();
+                            onToggle(value);
+                          },
+                        ),
                       ),
                       PopupMenuButton<String>(
                         key: Key('alarm-menu-${alarm.id}'),

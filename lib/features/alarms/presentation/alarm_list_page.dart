@@ -104,6 +104,32 @@ class _AlarmListPageState extends State<AlarmListPage> {
     }
   }
 
+  void _handleToggleAlarm(Alarm alarm, bool enabled) {
+    widget.repository.toggleAlarm(alarm.id, enabled);
+    final updated = widget.repository.getById(alarm.id);
+    if (!mounted || updated == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    final message = enabled
+        ? 'Alarm "${updated.displayLabel}" aktif · ${updated.countdownText(_now)}'
+        : 'Alarm "${updated.displayLabel}" dinonaktifkan';
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+        action: SnackBarAction(
+          label: 'Urungkan',
+          onPressed: () {
+            widget.repository.toggleAlarm(alarm.id, !enabled);
+          },
+        ),
+      ),
+    );
+  }
+
   void _showNotWiredHint(String actionName) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -271,9 +297,8 @@ class _AlarmListPageState extends State<AlarmListPage> {
                             key: Key('alarm-card-${alarm.id}'),
                             alarm: alarm,
                             now: _now,
-                            onToggle: (value) {
-                              widget.repository.toggleAlarm(alarm.id, value);
-                            },
+                            onToggle: (value) =>
+                                _handleToggleAlarm(alarm, value),
                             onTap: () {
                               if (widget.onEditAlarm != null) {
                                 widget.onEditAlarm!(alarm);
