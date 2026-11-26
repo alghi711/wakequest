@@ -3,6 +3,7 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
+import 'package:wakequest/features/challenges/presentation/widgets/math_challenge_panel.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/emergency_stop_control.dart';
 
 /// Full-screen WakeQuest Challenge Runner host page.
@@ -13,10 +14,12 @@ class ChallengeRunnerPage extends StatefulWidget {
     super.key,
     this.session,
     this.onCompleted,
+    this.mathProblemsOverride,
   });
 
   final ChallengeRunSession? session;
   final ValueChanged<ChallengeRunResult>? onCompleted;
+  final List<MathProblem>? mathProblemsOverride;
 
   @override
   State<ChallengeRunnerPage> createState() => _ChallengeRunnerPageState();
@@ -82,6 +85,33 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
       ChallengeType.qr => WakeQuestColors.popGreen,
       ChallengeType.photo => WakeQuestColors.popPeach,
     };
+  }
+
+  Widget _buildChallengeBody(AlarmChallengeConfig active) {
+    final stepKey = ValueKey('step-${_session.currentIndex}-${active.type.code}');
+    switch (active.type) {
+      case ChallengeType.math:
+        return MathChallengePanel(
+          key: stepKey,
+          difficulty: active.difficulty,
+          problemsOverride: widget.mathProblemsOverride,
+          onCompleted: _completeCurrentStep,
+          onWrongAttempt: _recordWrongAttempt,
+        );
+      case ChallengeType.memory:
+      case ChallengeType.puzzle:
+      case ChallengeType.typing:
+      case ChallengeType.qr:
+      case ChallengeType.photo:
+        return _MockChallengeBody(
+          key: stepKey,
+          challenge: active,
+          onSimulateSuccess: _completeCurrentStep,
+          onSimulateWrong: () => _recordWrongAttempt(
+            'Jawaban belum tepat. Coba lagi!',
+          ),
+        );
+    }
   }
 
   @override
@@ -249,14 +279,8 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Modular challenge body placeholder (replaced per challenge type in next tasks)
-                        _MockChallengeBody(
-                          challenge: active,
-                          onSimulateSuccess: _completeCurrentStep,
-                          onSimulateWrong: () => _recordWrongAttempt(
-                            'Jawaban belum tepat. Coba lagi!',
-                          ),
-                        ),
+                        // Modular challenge body per challenge type
+                        _buildChallengeBody(active),
 
                         if (_statusMessage != null) ...[
                           const SizedBox(height: 12),
@@ -362,6 +386,7 @@ class _SequenceStepChip extends StatelessWidget {
 
 class _MockChallengeBody extends StatelessWidget {
   const _MockChallengeBody({
+    super.key,
     required this.challenge,
     required this.onSimulateSuccess,
     required this.onSimulateWrong,
