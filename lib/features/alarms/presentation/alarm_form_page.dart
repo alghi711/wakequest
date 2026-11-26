@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/features/alarms/presentation/widgets/time_and_days_picker.dart';
 
 class AlarmFormPage extends StatefulWidget {
   const AlarmFormPage({
@@ -123,16 +124,34 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
     }
   }
 
+  void _toggleRepeat(bool enabled) {
+    setState(() {
+      _repeatEnabled = enabled;
+      if (enabled && _daysOfWeek.isEmpty) {
+        _daysOfWeek = [1, 2, 3, 4, 5];
+      }
+    });
+  }
+
+  void _applyDaysPreset(List<int> days, bool repeat) {
+    setState(() {
+      _daysOfWeek = List<int>.from(days)..sort();
+      _repeatEnabled = repeat && _daysOfWeek.isNotEmpty;
+    });
+  }
+
   void _toggleDay(int day) {
     setState(() {
-      if (_daysOfWeek.contains(day)) {
+      if (_repeatEnabled && _daysOfWeek.contains(day)) {
         _daysOfWeek.remove(day);
         if (_daysOfWeek.isEmpty) {
           _repeatEnabled = false;
         }
       } else {
-        _daysOfWeek.add(day);
-        _daysOfWeek.sort();
+        if (!_daysOfWeek.contains(day)) {
+          _daysOfWeek.add(day);
+          _daysOfWeek.sort();
+        }
         _repeatEnabled = true;
       }
     });
@@ -172,61 +191,27 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
-            children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               // Section 1: Time Header Card
               _FormSectionCard(
                 title: 'Waktu Alarm',
                 icon: Icons.access_time_filled_rounded,
-                child: Column(
-                  children: [
-                    InkWell(
-                      key: const Key('alarm-form-time-button'),
-                      onTap: _pickTime,
-                      borderRadius: BorderRadius.circular(18),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 22,
-                          horizontal: 16,
-                        ),
-                        decoration: BoxDecoration(
-                          color: WakeQuestColors.bgDark.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: WakeQuestColors.accent.withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              draft.formattedTime,
-                              key: const Key('alarm-form-time-display'),
-                              style: const TextStyle(
-                                fontSize: 54,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -1.5,
-                                color: WakeQuestColors.textPrimaryDark,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              draft.enabled
-                                  ? '${draft.countdownText()} · Ketuk untuk ubah jam'
-                                  : 'Alarm nonaktif · Ketuk untuk ubah jam',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: WakeQuestColors.accentSoft,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                child: AlarmTimePickerCard(
+                  hour: _hour,
+                  minute: _minute,
+                  countdownLabel:
+                      draft.enabled ? draft.countdownText() : 'Alarm nonaktif',
+                  onChanged: (newHour, newMinute) {
+                    setState(() {
+                      _hour = newHour;
+                      _minute = newMinute;
+                    });
+                  },
+                  onOpenNativePicker: _pickTime,
                 ),
               ),
               const SizedBox(height: 14),
@@ -268,41 +253,14 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        const Text(
-                          'Ulangi pada hari',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: WakeQuestColors.textPrimaryDark,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          draft.daysSummary,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: WakeQuestColors.accentSoft,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (var day = 1; day <= 7; day++)
-                          FilterChip(
-                            key: Key('alarm-form-day-$day'),
-                            label: Text(Alarm.dayShortLabels[day] ?? ''),
-                            selected: _daysOfWeek.contains(day),
-                            onSelected: (_) => _toggleDay(day),
-                          ),
-                      ],
+                    const SizedBox(height: 18),
+                    ActiveDaysPicker(
+                      daysOfWeek: _daysOfWeek,
+                      repeatEnabled: _repeatEnabled,
+                      summaryText: draft.daysSummary,
+                      onToggleRepeat: _toggleRepeat,
+                      onToggleDay: _toggleDay,
+                      onApplyPreset: _applyDaysPreset,
                     ),
                   ],
                 ),
@@ -389,7 +347,8 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
                   ],
                 ),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -451,12 +410,14 @@ class _FormSectionCard extends StatelessWidget {
             children: [
               Icon(icon, size: 18, color: WakeQuestColors.accentSoft),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: WakeQuestColors.textPrimaryDark,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: WakeQuestColors.textPrimaryDark,
+                  ),
                 ),
               ),
             ],
@@ -486,14 +447,17 @@ class _SummaryInfoRow extends StatelessWidget {
       children: [
         Icon(icon, size: 17, color: WakeQuestColors.textSecondaryDark),
         const SizedBox(width: 10),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13.5,
-            color: WakeQuestColors.textSecondaryDark,
+        Expanded(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: WakeQuestColors.textSecondaryDark,
+            ),
           ),
         ),
-        const Spacer(),
+        const SizedBox(width: 12),
         Flexible(
           child: Text(
             value,
