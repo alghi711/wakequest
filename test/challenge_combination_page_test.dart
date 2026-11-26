@@ -127,4 +127,41 @@ void main() {
     expect(find.text('Daftar Terpilih (0/5)'), findsOneWidget);
     expect(find.byKey(const Key('combo-empty-state')), findsOneWidget);
   });
+
+  testWidgets(
+      'Supports quick reverse order and sort Mudah->Sulit actions with drag handles',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const ChallengeCombinationPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Default mockSample: #1 Math (Sedang), #2 Memory (Mudah)
+    expect(find.byKey(const Key('combo-reorderable-list')), findsOneWidget);
+    expect(find.byKey(const Key('combo-drag-handle-0')), findsOneWidget);
+    expect(find.text('#1 Math · Sedang'), findsOneWidget);
+    expect(find.text('#2 Memory · Mudah'), findsOneWidget);
+
+    // Tap "Balik" -> swaps to #1 Memory, #2 Math
+    await tester.ensureVisible(
+      find.byKey(const Key('combo-reverse-order-button')),
+    );
+    await tester.tap(find.byKey(const Key('combo-reverse-order-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('#1 Memory · Mudah'), findsOneWidget);
+    expect(find.text('#2 Math · Sedang'), findsOneWidget);
+
+    // Reverse back so Hard/Medium comes first, then sort Mudah->Sulit
+    await tester.tap(find.byKey(const Key('combo-reverse-order-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('#1 Math · Sedang'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('combo-sort-difficulty-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('#1 Memory · Mudah'), findsOneWidget);
+    expect(find.text('#2 Math · Sedang'), findsOneWidget);
+  });
 }

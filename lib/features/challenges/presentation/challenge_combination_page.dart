@@ -109,6 +109,33 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
     setState(() => _draft = _draft.copyWith(steps: next));
   }
 
+  void _onReorderItem(int oldIndex, int newIndex) {
+    if (oldIndex == newIndex) return;
+    final next = List<AlarmChallengeConfig>.from(_draft.steps);
+    final item = next.removeAt(oldIndex);
+    next.insert(newIndex, item);
+    setState(() => _draft = _draft.copyWith(steps: next));
+  }
+
+  void _reverseOrder() {
+    if (_draft.stepCount < 2) return;
+    setState(() {
+      _draft = _draft.copyWith(steps: _draft.steps.reversed.toList());
+    });
+  }
+
+  void _sortByDifficultyAsc() {
+    if (_draft.stepCount < 2) return;
+    int weight(ChallengeDifficulty d) => switch (d) {
+          ChallengeDifficulty.easy => 1,
+          ChallengeDifficulty.medium => 2,
+          ChallengeDifficulty.hard => 3,
+        };
+    final sorted = List<AlarmChallengeConfig>.from(_draft.steps)
+      ..sort((a, b) => weight(a.difficulty).compareTo(weight(b.difficulty)));
+    setState(() => _draft = _draft.copyWith(steps: sorted));
+  }
+
   void _updateDifficulty(int index, ChallengeDifficulty difficulty) {
     final next = List<AlarmChallengeConfig>.from(_draft.steps);
     next[index] = next[index].copyWith(difficulty: difficulty);
@@ -267,14 +294,55 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
                 ),
                 const SizedBox(height: 18),
 
-                // Ordered steps list
-                const Text(
-                  'Urutan Eksekusi',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w900,
-                    color: WakeQuestColors.ink,
-                  ),
+                // Ordered steps list + quick reorder toolbar
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Urutan Eksekusi',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w900,
+                          color: WakeQuestColors.ink,
+                        ),
+                      ),
+                    ),
+                    if (_draft.stepCount >= 2) ...[
+                      OutlinedButton.icon(
+                        key: const Key('combo-reverse-order-button'),
+                        onPressed: _reverseOrder,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: const Size(0, 32),
+                        ),
+                        icon: const Icon(Icons.swap_vert_rounded, size: 15),
+                        label: const Text(
+                          'Balik',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      OutlinedButton.icon(
+                        key: const Key('combo-sort-difficulty-button'),
+                        onPressed: _sortByDifficultyAsc,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: const Size(0, 32),
+                        ),
+                        icon: const Icon(Icons.sort_rounded, size: 15),
+                        label: const Text(
+                          'Mudah→Sulit',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 10),
                 if (_draft.steps.isEmpty)
@@ -295,20 +363,32 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
                     ),
                   )
                 else
-                  for (var i = 0; i < _draft.stepCount; i++) ...[
-                    _ComboStepCard(
-                      index: i,
-                      step: _draft.steps[i],
-                      accent: _accentFor(_draft.steps[i].type),
-                      onMoveUp: i > 0 ? () => _moveStep(i, -1) : null,
-                      onMoveDown: i < _draft.stepCount - 1
-                          ? () => _moveStep(i, 1)
-                          : null,
-                      onRemove: () => _removeAt(i),
-                      onDifficultyChanged: (d) => _updateDifficulty(i, d),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
+                  ReorderableListView.builder(
+                    key: const Key('combo-reorderable-list'),
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    buildDefaultDragHandles: false,
+                    onReorderItem: _onReorderItem,
+                    itemCount: _draft.stepCount,
+                    itemBuilder: (context, i) {
+                      final step = _draft.steps[i];
+                      return Padding(
+                        key: ValueKey('combo-reorder-item-${step.id}'),
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _ComboStepCard(
+                          index: i,
+                          step: step,
+                          accent: _accentFor(step.type),
+                          onMoveUp: i > 0 ? () => _moveStep(i, -1) : null,
+                          onMoveDown: i < _draft.stepCount - 1
+                              ? () => _moveStep(i, 1)
+                              : null,
+                          onRemove: () => _removeAt(i),
+                          onDifficultyChanged: (d) => _updateDifficulty(i, d),
+                        ),
+                      );
+                    },
+                  ),
               ],
             ),
           ),
@@ -395,6 +475,18 @@ class _ComboStepCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              ReorderableDragStartListener(
+                index: index,
+                child: Padding(
+                  key: Key('combo-drag-handle-$index'),
+                  padding: const EdgeInsets.only(right: 6),
+                  child: const Icon(
+                    Icons.drag_indicator_rounded,
+                    size: 18,
+                    color: WakeQuestColors.inkMuted,
+                  ),
+                ),
+              ),
               Container(
                 width: 28,
                 height: 28,
