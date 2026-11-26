@@ -6,6 +6,7 @@ import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
 import 'package:wakequest/features/challenges/presentation/challenge_runner_page.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/math_challenge_panel.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/memory_challenge_panel.dart';
+import 'package:wakequest/features/challenges/presentation/widgets/puzzle_challenge_panel.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/typing_challenge_panel.dart';
 
 void main() {
@@ -257,5 +258,49 @@ void main() {
     expect(result, isNotNull);
     expect(result!.emergencyStopped, isTrue);
     expect(result!.allCompleted, isFalse);
+  });
+
+  testWidgets(
+      'PuzzleChallengePanel validates adjacent slides and completes when 1..8 ordered',
+      (tester) async {
+    var completed = false;
+    final errors = <String>[];
+
+    // Two moves away from solved: [1,2,3, 4,5,0, 7,8,6] -> slide 6? wait:
+    // index 5 is 0, index 8 is 6 -> slide 6 up to index 5 gives [1,2,3,4,5,6,7,8,0]!
+    // Let's use two moves: [1,2,3, 4,0,5, 7,8,6] -> tap 5 (index 5 -> 4), then tap 6 (index 8 -> 5)!
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: PuzzleChallengePanel(
+              difficulty: ChallengeDifficulty.easy,
+              initialBoardOverride: const [1, 2, 3, 4, 0, 5, 7, 8, 6],
+              onCompleted: () => completed = true,
+              onWrongAttempt: errors.add,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Non-adjacent tile (1) triggers wrong attempt feedback
+    await tester.tap(find.byKey(const Key('puzzle-tile-1')));
+    await tester.pumpAndSettle();
+    expect(errors.length, 1);
+    expect(completed, isFalse);
+
+    // Slide tile 5 left into center, then tile 6 up -> solved!
+    await tester.tap(find.byKey(const Key('puzzle-tile-5')));
+    await tester.pumpAndSettle();
+    expect(completed, isFalse);
+    expect(find.text('7/8 tepat · 1 langkah'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('puzzle-tile-6')));
+    await tester.pumpAndSettle();
+    expect(completed, isTrue);
   });
 }

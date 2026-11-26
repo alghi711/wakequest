@@ -5,6 +5,7 @@ import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/math_challenge_panel.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/memory_challenge_panel.dart';
+import 'package:wakequest/features/challenges/presentation/widgets/puzzle_challenge_panel.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/typing_challenge_panel.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/emergency_stop_control.dart';
 
@@ -20,6 +21,7 @@ class ChallengeRunnerPage extends StatefulWidget {
     this.memorySequenceOverride,
     this.memoryAutoHide = true,
     this.typingSentenceOverride,
+    this.puzzleBoardOverride,
   });
 
   final ChallengeRunSession? session;
@@ -28,6 +30,7 @@ class ChallengeRunnerPage extends StatefulWidget {
   final List<int>? memorySequenceOverride;
   final bool memoryAutoHide;
   final String? typingSentenceOverride;
+  final List<int>? puzzleBoardOverride;
 
   @override
   State<ChallengeRunnerPage> createState() => _ChallengeRunnerPageState();
@@ -124,6 +127,13 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
           onWrongAttempt: _recordWrongAttempt,
         );
       case ChallengeType.puzzle:
+        return PuzzleChallengePanel(
+          key: stepKey,
+          difficulty: active.difficulty,
+          initialBoardOverride: widget.puzzleBoardOverride,
+          onCompleted: _completeCurrentStep,
+          onWrongAttempt: _recordWrongAttempt,
+        );
       case ChallengeType.qr:
       case ChallengeType.photo:
         return _MockChallengeBody(
