@@ -1,13 +1,25 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
+import 'package:wakequest/core/repositories/permission_repository.dart';
 import 'package:wakequest/main.dart';
+
+PermissionRepository _allGrantedPermissions() => MockPermissionRepository(
+      initialStates: {
+        for (final type in AppPermissionType.values) type: true,
+      },
+    );
 
 void main() {
   testWidgets('AlarmListPage displays seeded alarms and toggles enabled state',
       (WidgetTester tester) async {
     final repository = MockAlarmRepository();
-    await tester.pumpWidget(WakeQuestApp(alarmRepository: repository));
+    await tester.pumpWidget(
+      WakeQuestApp(
+        alarmRepository: repository,
+        permissionRepository: _allGrantedPermissions(),
+      ),
+    );
 
     expect(find.text('WakeQuest'), findsOneWidget);
     expect(find.text('Daftar Alarm'), findsOneWidget);
@@ -33,7 +45,12 @@ void main() {
 
   testWidgets('AlarmListPage filters quick alarms', (WidgetTester tester) async {
     final repository = MockAlarmRepository();
-    await tester.pumpWidget(WakeQuestApp(alarmRepository: repository));
+    await tester.pumpWidget(
+      WakeQuestApp(
+        alarmRepository: repository,
+        permissionRepository: _allGrantedPermissions(),
+      ),
+    );
 
     await tester.tap(find.byKey(const Key('filter-quick')));
     await tester.pumpAndSettle();
@@ -45,7 +62,12 @@ void main() {
   testWidgets('AlarmListPage renders empty state when repository has no alarms',
       (WidgetTester tester) async {
     final emptyRepo = MockAlarmRepository(initialAlarms: const []);
-    await tester.pumpWidget(WakeQuestApp(alarmRepository: emptyRepo));
+    await tester.pumpWidget(
+      WakeQuestApp(
+        alarmRepository: emptyRepo,
+        permissionRepository: _allGrantedPermissions(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Belum ada alarm tersimpan'), findsOneWidget);
@@ -55,7 +77,12 @@ void main() {
   testWidgets('AlarmListPage confirms deletion and supports undo restore',
       (WidgetTester tester) async {
     final repository = MockAlarmRepository();
-    await tester.pumpWidget(WakeQuestApp(alarmRepository: repository));
+    await tester.pumpWidget(
+      WakeQuestApp(
+        alarmRepository: repository,
+        permissionRepository: _allGrantedPermissions(),
+      ),
+    );
 
     // Open menu on alarm 1 and cancel deletion
     await tester.tap(find.byKey(const Key('alarm-menu-1')));

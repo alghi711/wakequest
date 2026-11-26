@@ -4,8 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
+import 'package:wakequest/core/repositories/permission_repository.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/alarm_card.dart';
+import 'package:wakequest/features/alarms/presentation/widgets/empty_alarm_state.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/next_alarm_banner.dart';
+import 'package:wakequest/features/alarms/presentation/widgets/permission_banner.dart';
 
 enum AlarmFilter {
   all('Semua'),
@@ -20,15 +23,19 @@ class AlarmListPage extends StatefulWidget {
   const AlarmListPage({
     super.key,
     required this.repository,
+    this.permissionRepository,
     this.onCreateAlarm,
     this.onCreateQuickAlarm,
     this.onEditAlarm,
+    this.onManagePermissions,
   });
 
   final AlarmRepository repository;
+  final PermissionRepository? permissionRepository;
   final VoidCallback? onCreateAlarm;
   final VoidCallback? onCreateQuickAlarm;
   final ValueChanged<Alarm>? onEditAlarm;
+  final VoidCallback? onManagePermissions;
 
   @override
   State<AlarmListPage> createState() => _AlarmListPageState();
@@ -38,10 +45,16 @@ class _AlarmListPageState extends State<AlarmListPage> {
   AlarmFilter _selectedFilter = AlarmFilter.all;
   DateTime _now = DateTime.now();
   Timer? _clockTimer;
+  bool _permissionBannerDismissed = false;
+  late final PermissionRepository _permissionRepository;
+  late final bool _ownsPermissionRepository;
 
   @override
   void initState() {
     super.initState();
+    _ownsPermissionRepository = widget.permissionRepository == null;
+    _permissionRepository =
+        widget.permissionRepository ?? MockPermissionRepository();
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() {
@@ -54,6 +67,9 @@ class _AlarmListPageState extends State<AlarmListPage> {
   @override
   void dispose() {
     _clockTimer?.cancel();
+    if (_ownsPermissionRepository) {
+      _permissionRepository.dispose();
+    }
     super.dispose();
   }
 
@@ -195,12 +211,14 @@ class _AlarmListPageState extends State<AlarmListPage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.repository,
+      listenable: Listenable.merge([widget.repository, _permissionRepository]),
       builder: (context, _) {
         final allAlarms = widget.repository.alarms;
         final filteredAlarms = _applyFilter(allAlarms);
         final nextAlarm = widget.repository.nextActiveAlarm(_now);
         final activeCount = widget.repository.activeAlarms.length;
+        final showPermissionBanner =
+            !_permissionBannerDismissed && !_permissionRepository.allGranted;
 
         return Scaffold(
           appBar: AppBar(
@@ -283,6 +301,21 @@ class _AlarmListPageState extends State<AlarmListPage> {
               constraints: const BoxConstraints(maxWidth: 560),
               child: CustomScrollView(
                 slivers: [
+                  if (showPermissionBanner)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+                      sliver: SliverToBoxAdapter(
+                        child: PermissionBanner(
+                          repository: _permissionRepository,
+                          onDismiss: () {
+                            setState(() {
+                              _permissionBannerDismissed = true;
+                            });
+                          },
+                          onManagePermissions: widget.onManagePermissions,
+                        ),
+                      ),
+                    ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                     sliver: SliverToBoxAdapter(
@@ -326,7 +359,7 @@ class _AlarmListPageState extends State<AlarmListPage> {
                   if (filteredAlarms.isEmpty)
                     SliverFillRemaining(
                       hasScrollBody: false,
-                      child: _EmptyAlarmView(
+                      child: EmptyAlarmState(
                         isFiltered: _selectedFilter != AlarmFilter.all,
                         filterLabel: _selectedFilter.label,
                         onResetFilter: () {
@@ -336,6 +369,8 @@ class _AlarmListPageState extends State<AlarmListPage> {
                         },
                         onCreateAlarm: widget.onCreateAlarm ??
                             () => _showNotWiredHint('Buat Alarm Baru'),
+                        onCreateQuickAlarm: widget.onCreateQuickAlarm ??
+                            () => _showNotWiredHint('Quick Alarm'),
                       ),
                     )
                   else
@@ -431,82 +466,6 @@ class _AlarmListPageState extends State<AlarmListPage> {
           ),
         );
       },
-    );
-  }
-}
-
-class _EmptyAlarmView extends StatelessWidget {
-  const _EmptyAlarmView({
-    required this.isFiltered,
-    required this.filterLabel,
-    required this.onResetFilter,
-    required this.onCreateAlarm,
-  });
-
-  final bool isFiltered;
-  final String filterLabel;
-  final VoidCallback onResetFilter;
-  final VoidCallback onCreateAlarm;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: WakeQuestColors.surfaceDark,
-              shape: BoxShape.circle,
-              border: Border.all(color: WakeQuestColors.borderDark),
-            ),
-            child: const Icon(
-              Icons.alarm_add_rounded,
-              size: 34,
-              color: WakeQuestColors.accentSoft,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            isFiltered
-                ? 'Tidak ada alarm di filter "$filterLabel"'
-                : 'Belum ada alarm tersimpan',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: WakeQuestColors.textPrimaryDark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            isFiltered
-                ? 'Coba tampilkan semua alarm untuk melihat seluruh jadwal bangunmu.'
-                : 'Buat alarm pertamamu dengan tantangan bangun dan rutinitas pagi.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13.5,
-              color: WakeQuestColors.textSecondaryDark,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 20),
-          if (isFiltered)
-            OutlinedButton(
-              onPressed: onResetFilter,
-              child: const Text('Tampilkan Semua Alarm'),
-            )
-          else
-            FilledButton.icon(
-              onPressed: onCreateAlarm,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Buat Alarm Pertama'),
-            ),
-        ],
-      ),
     );
   }
 }
