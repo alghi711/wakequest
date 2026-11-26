@@ -4,6 +4,7 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
 import 'package:wakequest/features/ringing/presentation/alarm_ring_page.dart';
+import 'package:wakequest/features/ringing/presentation/widgets/alarm_completion_summary_sheet.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/wakeup_check_dialog.dart';
 
 void main() {
@@ -289,5 +290,50 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('fullscreen-fallback-card')), findsNothing);
+  });
+
+  testWidgets(
+      'AlarmCompletionSummarySheet displays wake time, snooze count, challenge results, and actions',
+      (tester) async {
+    var routineOpened = false;
+    var donePressed = false;
+    final summary = AlarmCompletionSummary.mockSample(
+      now: DateTime(2026, 11, 26, 5, 32, 0),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: AlarmCompletionSummarySheet(
+            summary: summary,
+            onStartMorningRoutine: () => routineOpened = true,
+            onDone: () => donePressed = true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('alarm-completion-summary-card')),
+      findsOneWidget,
+    );
+    expect(find.text('Selamat Pagi! Kamu Bangun'), findsOneWidget);
+    expect(find.text('05:32'), findsOneWidget);
+    expect(find.text('1x'), findsOneWidget);
+    expect(find.text('2/2'), findsOneWidget);
+    expect(
+      find.byKey(const Key('summary-wakeup-check-status')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('summary-open-routine-button')));
+    await tester.pumpAndSettle();
+    expect(routineOpened, isTrue);
+
+    await tester.tap(find.byKey(const Key('summary-done-button')));
+    await tester.pumpAndSettle();
+    expect(donePressed, isTrue);
   });
 }

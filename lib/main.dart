@@ -19,6 +19,7 @@ import 'package:wakequest/features/alarms/presentation/alarm_list_page.dart';
 import 'package:wakequest/features/alarms/presentation/quick_alarm_page.dart';
 import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
 import 'package:wakequest/features/ringing/presentation/alarm_ring_page.dart';
+import 'package:wakequest/features/ringing/presentation/widgets/alarm_completion_summary_sheet.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -221,24 +222,10 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
     );
 
     if (result == null || !context.mounted) return;
-    final message = switch (result.action) {
-      AlarmRingAction.startChallenge =>
-        'Memulai tantangan untuk "${result.session.alarm.displayLabel}"',
-      AlarmRingAction.dismissDirect =>
-        'Alarm "${result.session.alarm.displayLabel}" dimatikan',
-      AlarmRingAction.snoozed =>
-        'Alarm ditunda ${result.session.alarm.snoozeDurationMin} menit',
-      AlarmRingAction.emergencyStopped =>
-        'Alarm "${result.session.alarm.displayLabel}" dihentikan darurat',
-    };
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    await AlarmCompletionSummarySheet.show(
+      context,
+      summary: AlarmCompletionSummary.fromRingResult(result),
+    );
   }
 
   @override
