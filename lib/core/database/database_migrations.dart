@@ -4,12 +4,13 @@ import 'package:wakequest/core/database/database_schema.dart';
 typedef MigrationStep = Future<void> Function(Transaction txn);
 
 class DatabaseMigrations {
-  static const int currentVersion = 3;
+  static const int currentVersion = 4;
 
   static final Map<int, MigrationStep> _migrations = <int, MigrationStep>{
     1: _migrateToV1,
     2: _migrateToV2,
     3: _migrateToV3,
+    4: _migrateToV4,
   };
 
   static Future<void> onConfigure(Database db) async {
@@ -94,6 +95,33 @@ class DatabaseMigrations {
     );
     await txn.execute(
       'CREATE INDEX IF NOT EXISTS idx_alarm_logs_dismissed_at ON ${DbTables.alarmLogs}(dismissed_at DESC)',
+    );
+  }
+
+  static Future<void> _migrateToV4(Transaction txn) async {
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarmChallenges} ADD COLUMN updated_at TEXT',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarmChallenges} ADD COLUMN time_limit_sec INTEGER NOT NULL DEFAULT 0',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarmChallenges} ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 0',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.challengeAttempts} ADD COLUMN alarm_challenge_id INTEGER',
+    );
+    await txn.execute(
+      "ALTER TABLE ${DbTables.challengeAttempts} ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'MEDIUM'",
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.challengeAttempts} ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0',
+    );
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_alarm_challenges_challenge_id ON ${DbTables.alarmChallenges}(challenge_id)',
+    );
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_challenge_attempts_challenge_success ON ${DbTables.challengeAttempts}(challenge_id, success)',
     );
   }
 }
