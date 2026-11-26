@@ -117,6 +117,96 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
     return '$hh:$mm:$ss';
   }
 
+  Future<void> _confirmCancelQuickAlarm(Alarm alarm) async {
+    final cd = alarm.countdown(_now);
+    final statusLine = cd != null
+        ? 'Status: Aktif · Sisa ${_formatCountdownDigital(cd)} (berbunyi ${alarm.formattedTime})'
+        : 'Status: Nonaktif (pukul ${alarm.formattedTime})';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: WakeQuestColors.surfaceDark,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: WakeQuestColors.borderDark),
+        ),
+        title: const Row(
+          children: [
+            Icon(
+              Icons.cancel_outlined,
+              color: WakeQuestColors.emergencyRed,
+            ),
+            SizedBox(width: 10),
+            Expanded(child: Text('Batalkan alarm cepat?')),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Alarm cepat "${alarm.displayLabel}" akan dibatalkan dan dihapus dari daftar.',
+              style: const TextStyle(height: 1.4),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: WakeQuestColors.bgDark.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: WakeQuestColors.borderDark),
+              ),
+              child: Text(
+                statusLine,
+                key: const Key('quick-cancel-status-text'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: WakeQuestColors.accentSoft,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            key: const Key('quick-cancel-dismiss'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Kembali'),
+          ),
+          FilledButton(
+            key: const Key('quick-cancel-confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: WakeQuestColors.emergencyRed,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Batalkan Alarm'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      widget.repository.deleteAlarm(alarm.id);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Alarm cepat "${alarm.displayLabel}" dibatalkan'),
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(
+              label: 'Urungkan',
+              onPressed: () => widget.repository.restoreAlarm(alarm),
+            ),
+          ),
+        );
+    }
+  }
+
   void _startQuickAlarm() {
     if (!_isDurationValid) return;
 
@@ -600,16 +690,54 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          alarm.displayLabel,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w700,
-                                            color:
-                                                WakeQuestColors.textPrimaryDark,
-                                          ),
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                alarm.displayLabel,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: WakeQuestColors
+                                                      .textPrimaryDark,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 7,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: alarm.enabled
+                                                    ? WakeQuestColors
+                                                        .successGreen
+                                                        .withValues(alpha: 0.16)
+                                                    : WakeQuestColors
+                                                        .surfaceElevatedDark,
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                alarm.enabled
+                                                    ? 'Aktif'
+                                                    : 'Nonaktif',
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: alarm.enabled
+                                                      ? WakeQuestColors
+                                                          .successGreen
+                                                      : WakeQuestColors
+                                                          .textSecondaryDark,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
@@ -639,16 +767,24 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                                     onChanged: (val) => widget.repository
                                         .toggleAlarm(alarm.id, val),
                                   ),
-                                  IconButton(
+                                  TextButton(
                                     key: Key('delete-quick-${alarm.id}'),
-                                    tooltip: 'Batalkan alarm cepat',
-                                    onPressed: () {
-                                      widget.repository.deleteAlarm(alarm.id);
-                                    },
-                                    icon: const Icon(
-                                      Icons.close_rounded,
-                                      size: 18,
-                                      color: WakeQuestColors.emergencyRed,
+                                    onPressed: () =>
+                                        _confirmCancelQuickAlarm(alarm),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor:
+                                          WakeQuestColors.emergencyRed,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                      minimumSize: const Size(0, 36),
+                                    ),
+                                    child: const Text(
+                                      'Batalkan',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -676,23 +812,45 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                 heightFactor: 1,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: FilledButton.icon(
-                      key: const Key('quick-alarm-start-button'),
-                      onPressed: _isDurationValid ? _startQuickAlarm : null,
-                      icon: const Icon(Icons.bolt_rounded),
-                      label: Text(
-                        _isDurationValid
-                            ? 'Mulai Quick Alarm ($targetClock)'
-                            : 'Pilih Durasi Minimal 1 Menit',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: SizedBox(
+                          height: 50,
+                          child: OutlinedButton(
+                            key: const Key('quick-alarm-back-cancel-button'),
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text(
+                              'Batal',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 3,
+                        child: SizedBox(
+                          height: 50,
+                          child: FilledButton.icon(
+                            key: const Key('quick-alarm-start-button'),
+                            onPressed:
+                                _isDurationValid ? _startQuickAlarm : null,
+                            icon: const Icon(Icons.bolt_rounded),
+                            label: Text(
+                              _isDurationValid
+                                  ? 'Mulai ($targetClock)'
+                                  : 'Min 1 Menit',
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

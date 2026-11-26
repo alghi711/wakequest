@@ -158,7 +158,26 @@ void main() {
     await tester.tap(deleteQuick);
     await tester.pumpAndSettle();
 
+    // Confirmation dialog shows current active status
+    expect(find.text('Batalkan alarm cepat?'), findsOneWidget);
+    expect(find.byKey(const Key('quick-cancel-status-text')), findsOneWidget);
+
+    // Dismiss dialog keeps alarm
+    await tester.tap(find.byKey(const Key('quick-cancel-dismiss')));
+    await tester.pumpAndSettle();
+    expect(repo.getById(3), isNotNull);
+
+    // Confirm cancellation removes alarm and supports undo
+    await tester.tap(deleteQuick);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('quick-cancel-confirm')));
+    await tester.pumpAndSettle();
+
     expect(repo.getById(3), isNull);
     expect(find.byKey(const Key('existing-quick-3')), findsNothing);
+
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+    expect(repo.getById(3), isNotNull);
   });
 }
