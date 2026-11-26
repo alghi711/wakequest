@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/features/routine_stats/models/routine_stats_models.dart';
+import 'package:wakequest/features/routine_stats/presentation/widgets/routine_checklist_widget.dart';
 
 /// Neo-Brutalist Pop hub page for Morning Routine checklist & Alarm Statistics
 /// running 100% locally on mock/local data.
@@ -41,18 +42,6 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
     );
   }
 
-  List<RoutineChecklistItem> get _enabledItems =>
-      _items.where((i) => i.isEnabled).toList(growable: false);
-
-  int get _completedCount =>
-      _enabledItems.where((i) => i.isCompleted).length;
-
-  int get _progressPercent {
-    final enabled = _enabledItems;
-    if (enabled.isEmpty) return 0;
-    return ((_completedCount * 100) / enabled.length).round();
-  }
-
   void _toggleItem(int id) {
     setState(() {
       _items = _items.map((item) {
@@ -64,6 +53,28 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
         }
         return item;
       }).toList();
+    });
+  }
+
+  void _toggleSkip(int id) {
+    setState(() {
+      _items = _items.map((item) {
+        if (item.id == id) {
+          return item.copyWith(
+            isSkipped: !item.isSkipped,
+            isCompleted: false,
+          );
+        }
+        return item;
+      }).toList();
+    });
+  }
+
+  void _resetAllChecklist() {
+    setState(() {
+      _items = _items
+          .map((item) => item.copyWith(isCompleted: false, isSkipped: false))
+          .toList();
     });
   }
 
@@ -170,138 +181,12 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
   }
 
   Widget _buildRoutineTab() {
-    final activeItems = _enabledItems;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        BrutalFolderCard(
-          tabColor: WakeQuestColors.popGreen,
-          tabLabel: 'PROGRES PAGI INI',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '$_completedCount dari ${activeItems.length} Selesai',
-                    key: const ValueKey('routine-progress-headline'),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: WakeQuestColors.ink,
-                    ),
-                  ),
-                  BrutalTag(
-                    label: '$_progressPercent%',
-                    color: _progressPercent == 100
-                        ? WakeQuestColors.popGreen
-                        : WakeQuestColors.popYellow,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              LinearProgressIndicator(
-                value: activeItems.isEmpty
-                    ? 0
-                    : _completedCount / activeItems.length,
-                minHeight: 10,
-                borderRadius: BorderRadius.circular(99),
-                backgroundColor: WakeQuestColors.surfaceTint,
-                color: WakeQuestColors.popGreen,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _progressPercent == 100
-                    ? 'Luar biasa! Seluruh rutinitas pagimu tuntas.'
-                    : 'Centang aktivitas satu per satu setelah alarm dimatikan.',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: WakeQuestColors.inkMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'Checklist Pagi',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-                color: WakeQuestColors.ink,
-              ),
-            ),
-            if (widget.onOpenRoutineEditor != null)
-              OutlinedButton.icon(
-                key: const ValueKey('open-routine-editor-btn'),
-                onPressed: widget.onOpenRoutineEditor,
-                icon: const Icon(Icons.tune_rounded, size: 16),
-                label: const Text('Kelola Item'),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        for (final item in activeItems) ...[
-          BrutalBox(
-            key: ValueKey('routine-item-${item.id}'),
-            color: item.isCompleted
-                ? WakeQuestColors.surfaceTint
-                : WakeQuestColors.card,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            shadowOffset: const Offset(3, 3),
-            onTap: () => _toggleItem(item.id),
-            child: Row(
-              children: [
-                BrutalIconSquare(
-                  icon: item.isCompleted ? Icons.check_rounded : item.icon,
-                  color: item.isCompleted
-                      ? WakeQuestColors.popGreen
-                      : WakeQuestColors.popYellow,
-                  size: 38,
-                  iconSize: 20,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: WakeQuestColors.ink,
-                          decoration: item.isCompleted
-                              ? TextDecoration.lineThrough
-                              : null,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Estimasi ${item.durationMin} menit',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: WakeQuestColors.inkMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Checkbox(
-                  key: ValueKey('routine-checkbox-${item.id}'),
-                  value: item.isCompleted,
-                  onChanged: (_) => _toggleItem(item.id),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-      ],
+    return RoutineChecklistWidget(
+      items: _items,
+      onToggleComplete: _toggleItem,
+      onToggleSkip: _toggleSkip,
+      onResetAll: _resetAllChecklist,
+      onOpenEditor: widget.onOpenRoutineEditor,
     );
   }
 
