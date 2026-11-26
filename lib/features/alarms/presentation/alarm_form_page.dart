@@ -38,6 +38,7 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
   late int _snoozeMax;
   late int _wakeupCheckDelayMin;
   late List<AlarmChallengeConfig> _challenges;
+  late final Alarm _initialSnapshot;
   String? _daysError;
   String? _labelError;
 
@@ -75,6 +76,88 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
             ),
           ],
     );
+    _initialSnapshot = _buildDraftAlarm();
+  }
+
+  bool get _hasUnsavedChanges {
+    final current = _buildDraftAlarm();
+    if (current.hour != _initialSnapshot.hour ||
+        current.minute != _initialSnapshot.minute ||
+        current.label != _initialSnapshot.label ||
+        current.repeatEnabled != _initialSnapshot.repeatEnabled ||
+        current.enabled != _initialSnapshot.enabled ||
+        current.soundSource != _initialSnapshot.soundSource ||
+        current.soundUri != _initialSnapshot.soundUri ||
+        current.vibrationPattern != _initialSnapshot.vibrationPattern ||
+        current.gentleWakeEnabled != _initialSnapshot.gentleWakeEnabled ||
+        current.volumeStart != _initialSnapshot.volumeStart ||
+        current.volumeMax != _initialSnapshot.volumeMax ||
+        current.snoozeDurationMin != _initialSnapshot.snoozeDurationMin ||
+        current.snoozeMax != _initialSnapshot.snoozeMax ||
+        current.wakeupCheckDelayMin != _initialSnapshot.wakeupCheckDelayMin) {
+      return true;
+    }
+    if (current.daysOfWeek.length != _initialSnapshot.daysOfWeek.length) {
+      return true;
+    }
+    for (var i = 0; i < current.daysOfWeek.length; i++) {
+      if (current.daysOfWeek[i] != _initialSnapshot.daysOfWeek[i]) return true;
+    }
+    if (current.challenges.length != _initialSnapshot.challenges.length) {
+      return true;
+    }
+    for (var i = 0; i < current.challenges.length; i++) {
+      final a = current.challenges[i];
+      final b = _initialSnapshot.challenges[i];
+      if (a.type != b.type ||
+          a.difficulty != b.difficulty ||
+          a.sequenceOrder != b.sequenceOrder) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _handleCancel() async {
+    if (!_hasUnsavedChanges) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: WakeQuestColors.surfaceDark,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: WakeQuestColors.borderDark),
+        ),
+        title: const Text('Buang perubahan?'),
+        content: const Text(
+          'Pengaturan alarm yang kamu ubah belum disimpan. Yakin ingin keluar?',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('discard-dialog-keep-editing'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Lanjut Edit'),
+          ),
+          FilledButton(
+            key: const Key('discard-dialog-confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: WakeQuestColors.emergencyRed,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Buang'),
+          ),
+        ],
+      ),
+    );
+
+    if (discard == true && mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -212,29 +295,42 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
   Widget build(BuildContext context) {
     final draft = _buildDraftAlarm();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.isEditing ? 'Ubah Alarm' : 'Alarm Baru',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: TextButton(
-              key: const Key('alarm-form-save-top'),
-              onPressed: _save,
-              child: const Text(
-                'Simpan',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: WakeQuestColors.accentSoft,
+    return PopScope(
+      canPop: !_hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleCancel();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            key: const Key('alarm-form-back-button'),
+            tooltip: 'Kembali',
+            onPressed: _handleCancel,
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+          title: Text(
+            widget.isEditing ? 'Ubah Alarm' : 'Alarm Baru',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: TextButton(
+                key: const Key('alarm-form-save-top'),
+                onPressed: _save,
+                child: const Text(
+                  'Simpan',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: WakeQuestColors.accentSoft,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -378,37 +474,171 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+
+              // Section 6: Save Summary Preview
+              _AlarmSaveSummaryCard(draft: draft),
               ],
             ),
           ),
         ),
       ),
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: WakeQuestColors.bgDark,
+            border: Border(
+              top: BorderSide(color: WakeQuestColors.borderDark),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
           child: Center(
             heightFactor: 1,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton.icon(
-                  key: const Key('alarm-form-save-button'),
-                  onPressed: _save,
-                  icon: const Icon(Icons.check_rounded),
-                  label: Text(
-                    widget.isEditing ? 'Simpan Perubahan' : 'Simpan Alarm',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: SizedBox(
+                      height: 50,
+                      child: OutlinedButton(
+                        key: const Key('alarm-form-cancel-button'),
+                        onPressed: _handleCancel,
+                        child: const Text(
+                          'Batal',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: SizedBox(
+                      height: 50,
+                      child: FilledButton.icon(
+                        key: const Key('alarm-form-save-button'),
+                        onPressed: _save,
+                        icon: const Icon(Icons.check_rounded),
+                        label: Text(
+                          widget.isEditing
+                              ? 'Simpan Perubahan'
+                              : 'Simpan Alarm',
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
+      ),
+    ),
+    );
+  }
+}
+
+class _AlarmSaveSummaryCard extends StatelessWidget {
+  const _AlarmSaveSummaryCard({required this.draft});
+
+  final Alarm draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final challengeSummary = draft.challenges.isEmpty
+        ? 'Tanpa tantangan'
+        : draft.challenges
+            .asMap()
+            .entries
+            .map((e) => '${e.key + 1}. ${e.value.badgeLabel}')
+            .join(' → ');
+
+    return Container(
+      key: const Key('alarm-save-summary-card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: WakeQuestColors.accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: WakeQuestColors.accent.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.fact_check_outlined,
+                size: 18,
+                color: WakeQuestColors.accentSoft,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Ringkasan Alarm',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: WakeQuestColors.textPrimaryDark,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: draft.enabled
+                      ? WakeQuestColors.successGreen.withValues(alpha: 0.18)
+                      : WakeQuestColors.surfaceElevatedDark,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  draft.enabled ? 'Aktif' : 'Draf',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: draft.enabled
+                        ? WakeQuestColors.successGreen
+                        : WakeQuestColors.textSecondaryDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${draft.formattedTime} · ${draft.displayLabel}',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: WakeQuestColors.textPrimaryDark,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${draft.daysSummary} · ${draft.soundDisplayName} · ${draft.vibrationDisplayName}',
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: WakeQuestColors.textSecondaryDark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Tantangan: $challengeSummary',
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: WakeQuestColors.accentSoft,
+            ),
+          ),
+        ],
       ),
     );
   }

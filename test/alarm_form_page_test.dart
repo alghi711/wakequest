@@ -180,4 +180,48 @@ void main() {
     expect(repo.alarms.first.label, 'Olahraga');
     expect(repo.alarms.first.enabled, isFalse);
   });
+
+  testWidgets('Shows live summary card and guards unsaved changes on cancel',
+      (WidgetTester tester) async {
+    final repo = MockAlarmRepository(initialAlarms: const []);
+    await tester.pumpWidget(
+      WakeQuestApp(
+        alarmRepository: repo,
+        permissionRepository: _grantedPermissions(),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('add-alarm-fab')));
+    await tester.pumpAndSettle();
+
+    // Summary card is visible when scrolled
+    final summaryCard = find.byKey(const Key('alarm-save-summary-card'));
+    await tester.ensureVisible(summaryCard);
+    expect(summaryCard, findsOneWidget);
+
+    // Edit label so form has unsaved changes
+    final labelField = find.byKey(const Key('alarm-form-label-field'));
+    await tester.ensureVisible(labelField);
+    await tester.enterText(labelField, 'Jangan Simpan');
+    await tester.pumpAndSettle();
+
+    // Tap Batal -> triggers discard confirmation dialog
+    await tester.tap(find.byKey(const Key('alarm-form-cancel-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Buang perubahan?'), findsOneWidget);
+
+    // Keep editing stays on form
+    await tester.tap(find.byKey(const Key('discard-dialog-keep-editing')));
+    await tester.pumpAndSettle();
+    expect(find.text('Alarm Baru'), findsOneWidget);
+
+    // Cancel again and discard -> pops back to AlarmListPage without saving
+    await tester.tap(find.byKey(const Key('alarm-form-cancel-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('discard-dialog-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Daftar Alarm'), findsOneWidget);
+    expect(repo.alarms, isEmpty);
+  });
 }
