@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
+import 'package:wakequest/features/routine_stats/models/routine_stats_models.dart';
 import 'package:wakequest/features/routine_stats/presentation/routine_stats_page.dart';
 
 void main() {
@@ -30,5 +31,28 @@ void main() {
     expect(find.text('Sukses Tantangan'), findsOneWidget);
     expect(find.text('Total Snooze'), findsOneWidget);
     expect(find.textContaining('Bangun Kerja'), findsWidgets);
+  });
+
+  testWidgets(
+      'RoutineStatsPage displays polished empty statistics state with sample reload and routine CTA',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const RoutineStatsPage(
+          initialTab: RoutineStatsTab.stats,
+          initialHistory: <WakeUpHistoryEntry>[],
+        ),
+      ),
+    );
+
+    expect(find.byKey(const ValueKey('stats-empty-state-card')), findsOneWidget);
+    expect(find.text('Statistik Bangun Masih Kosong'), findsOneWidget);
+
+    // Load sample data from empty state
+    await tester.tap(find.byKey(const ValueKey('stats-empty-load-sample-btn')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('stats-empty-state-card')), findsNothing);
+    expect(find.text('Rata-rata Bangun'), findsOneWidget);
   });
 }

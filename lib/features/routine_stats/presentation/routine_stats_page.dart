@@ -206,19 +206,41 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
   }
 
   Widget _buildStatsTab(AlarmStatsSummary stats) {
+    if (_history.isEmpty) {
+      return _EmptyStatsStateCard(
+        onStartRoutine: () =>
+            setState(() => _activeTab = RoutineStatsTab.routine),
+        onLoadSampleData: () => setState(
+          () => _history = List<WakeUpHistoryEntry>.from(
+            WakeUpHistoryEntry.mockSevenDays(),
+          ),
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            for (final filter in StatsRangeFilter.values)
-              ChoiceChip(
-                key: ValueKey('stats-filter-${filter.days}'),
-                selected: _rangeFilter == filter,
-                label: Text(filter.label),
-                onSelected: (_) => setState(() => _rangeFilter = filter),
-              ),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final filter in StatsRangeFilter.values)
+                  ChoiceChip(
+                    key: ValueKey('stats-filter-${filter.days}'),
+                    selected: _rangeFilter == filter,
+                    label: Text(filter.label),
+                    onSelected: (_) => setState(() => _rangeFilter = filter),
+                  ),
+              ],
+            ),
+            TextButton(
+              key: const ValueKey('stats-preview-empty-btn'),
+              onPressed: () => setState(() => _history = <WakeUpHistoryEntry>[]),
+              child: const Text('Lihat Kosong'),
+            ),
           ],
         ),
         const SizedBox(height: 14),
@@ -228,28 +250,32 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          mainAxisExtent: 126,
+          mainAxisExtent: 132,
           children: [
             _StatKpiCard(
               title: 'Rata-rata Bangun',
+              subtitle: 'Dari ${stats.totalRecords} catatan',
               value: stats.averageWakeTimeLabel,
               accent: WakeQuestColors.popYellow,
               icon: Icons.access_time_filled_rounded,
             ),
             _StatKpiCard(
               title: 'Sukses Tantangan',
+              subtitle: 'Streak ${stats.currentStreakDays} hari',
               value: '${stats.challengeSuccessPercent}%',
               accent: WakeQuestColors.popGreen,
               icon: Icons.emoji_events_rounded,
             ),
             _StatKpiCard(
               title: 'Total Snooze',
+              subtitle: 'Periode ${_rangeFilter.label.toLowerCase()}',
               value: '${stats.totalSnoozes}×',
               accent: WakeQuestColors.popPink,
               icon: Icons.snooze_rounded,
             ),
             _StatKpiCard(
               title: 'Rutinitas Tuntas',
+              subtitle: 'Rata-rata harian',
               value: '${stats.routineAveragePercent}%',
               accent: WakeQuestColors.popSky,
               icon: Icons.checklist_rtl_rounded,
@@ -263,7 +289,93 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
           entries: _history,
           rangeLabel: _rangeFilter.label.toUpperCase(),
         ),
+        const SizedBox(height: 14),
+        const Center(
+          child: BrutalTag(
+            icon: Icons.offline_pin_rounded,
+            label: '100% Offline · Data tersimpan lokal di perangkat',
+            color: WakeQuestColors.surfaceTint,
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _EmptyStatsStateCard extends StatelessWidget {
+  const _EmptyStatsStateCard({
+    required this.onStartRoutine,
+    required this.onLoadSampleData,
+  });
+
+  final VoidCallback onStartRoutine;
+  final VoidCallback onLoadSampleData;
+
+  @override
+  Widget build(BuildContext context) {
+    return BrutalFolderCard(
+      key: const ValueKey('stats-empty-state-card'),
+      tabColor: WakeQuestColors.popPurple,
+      tabLabel: 'BELUM ADA RIWAYAT',
+      child: Column(
+        children: [
+          const SizedBox(height: 6),
+          const BrutalIconSquare(
+            icon: Icons.insights_rounded,
+            color: WakeQuestColors.popYellow,
+            size: 62,
+            iconSize: 32,
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Statistik Bangun Masih Kosong',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: WakeQuestColors.ink,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Setelah kamu mematikan alarm pertama dan menyelesaikan tantangan bangun, ringkasan jam bangun, jumlah snooze, dan streak harian akan otomatis muncul di sini.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: WakeQuestColors.inkMuted,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 14),
+          const BrutalTag(
+            icon: Icons.lock_outline_rounded,
+            label: '100% Lokal · Tanpa Cloud / Login',
+            color: WakeQuestColors.popLime,
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey('stats-empty-load-sample-btn'),
+                  onPressed: onLoadSampleData,
+                  icon: const Icon(Icons.auto_graph_rounded, size: 17),
+                  label: const Text('Contoh Data'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  key: const ValueKey('stats-empty-open-routine-btn'),
+                  onPressed: onStartRoutine,
+                  icon: const Icon(Icons.checklist_rounded, size: 17),
+                  label: const Text('Buka Rutinitas'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -271,49 +383,77 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
 class _StatKpiCard extends StatelessWidget {
   const _StatKpiCard({
     required this.title,
+    required this.subtitle,
     required this.value,
     required this.accent,
     required this.icon,
   });
 
   final String title;
+  final String subtitle;
   final String value;
   final Color accent;
   final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    return BrutalBox(
-      color: WakeQuestColors.card,
-      padding: const EdgeInsets.all(14),
-      shadowOffset: const Offset(3, 3),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              BrutalIconSquare(icon: icon, color: accent, size: 34, iconSize: 18),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  color: WakeQuestColors.ink,
+    return Semantics(
+      label: '$title $value, $subtitle',
+      child: BrutalBox(
+        color: WakeQuestColors.card,
+        padding: const EdgeInsets.all(14),
+        shadowOffset: const Offset(3, 3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                BrutalIconSquare(
+                  icon: icon,
+                  color: accent,
+                  size: 34,
+                  iconSize: 18,
                 ),
-              ),
-            ],
-          ),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
-              color: WakeQuestColors.inkMuted,
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: WakeQuestColors.ink,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    color: WakeQuestColors.ink,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: WakeQuestColors.inkMuted,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

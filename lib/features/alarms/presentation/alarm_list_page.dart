@@ -31,6 +31,7 @@ class AlarmListPage extends StatefulWidget {
     this.onEditAlarm,
     this.onManagePermissions,
     this.onPreviewRing,
+    this.onOpenRoutineStats,
   });
 
   final AlarmRepository repository;
@@ -40,6 +41,7 @@ class AlarmListPage extends StatefulWidget {
   final ValueChanged<Alarm>? onEditAlarm;
   final VoidCallback? onManagePermissions;
   final VoidCallback? onPreviewRing;
+  final VoidCallback? onOpenRoutineStats;
 
   @override
   State<AlarmListPage> createState() => _AlarmListPageState();
@@ -275,6 +277,16 @@ class _AlarmListPageState extends State<AlarmListPage> {
                                     ],
                                   ),
                                 ),
+                                if (widget.onOpenRoutineStats != null) ...[
+                                  BrutalSquareActionButton(
+                                    key: const Key('open-routine-stats-button'),
+                                    icon: Icons.bar_chart_rounded,
+                                    color: WakeQuestColors.popPurple,
+                                    tooltip: 'Rutinitas & Statistik',
+                                    onTap: widget.onOpenRoutineStats!,
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
                                 BrutalSquareActionButton(
                                   key: const Key('quick-alarm-button'),
                                   icon: Icons.bolt_rounded,

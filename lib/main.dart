@@ -20,6 +20,8 @@ import 'package:wakequest/features/alarms/presentation/quick_alarm_page.dart';
 import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
 import 'package:wakequest/features/ringing/presentation/alarm_ring_flow_page.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/alarm_completion_summary_sheet.dart';
+import 'package:wakequest/features/routine_stats/presentation/morning_routine_session_page.dart';
+import 'package:wakequest/features/routine_stats/presentation/routine_stats_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -220,12 +222,29 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
 
     await Navigator.of(context).push<AlarmCompletionSummary>(
       MaterialPageRoute(
-        builder: (_) => AlarmRingFlowPage(
+        builder: (ringCtx) => AlarmRingFlowPage(
           initialSession: session,
           fullScreenIntentGranted: fullScreenGranted,
           onRequestFullScreenPermission: () => widget.permissionRepository
               ?.setPermission(AppPermissionType.fullScreenIntent, true),
+          onStartMorningRoutine: () {
+            Navigator.of(ringCtx).pushReplacement(
+              MaterialPageRoute(
+                builder: (_) => MorningRoutineSessionPage(
+                  alarmLabel: session.alarm.displayLabel,
+                ),
+              ),
+            );
+          },
         ),
+      ),
+    );
+  }
+
+  Future<void> _openRoutineStats(BuildContext context) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => const RoutineStatsPage(),
       ),
     );
   }
@@ -239,6 +258,7 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
       onCreateQuickAlarm: () => _openQuickAlarm(context),
       onEditAlarm: (alarm) => _openAlarmForm(context, existing: alarm),
       onPreviewRing: () => _openRingPreview(context),
+      onOpenRoutineStats: () => _openRoutineStats(context),
     );
   }
 }
