@@ -217,4 +217,42 @@ void main() {
     expect(saved![0].isRequired, isTrue);
     expect(saved![1].isRequired, isFalse);
   });
+
+  testWidgets(
+      'Test-drive buttons launch ChallengeRunnerPage and full AlarmRingFlowPage cleanly',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const ChallengeCombinationPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Launch ChallengeRunnerPage directly via "Uji Tantangan"
+    await tester.ensureVisible(
+      find.byKey(const Key('combo-test-challenges-button')),
+    );
+    await tester.tap(find.byKey(const Key('combo-test-challenges-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tantangan Bangun'), findsOneWidget);
+
+    // Exit challenge simulation via Emergency Stop -> returns to combo page with SnackBar
+    await tester.ensureVisible(
+      find.byKey(const Key('ring-emergency-stop-button')),
+    );
+    await tester.tap(find.byKey(const Key('ring-emergency-stop-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('emergency-stop-confirm-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Gabung Tantangan'), findsOneWidget);
+
+    // Launch full AlarmRingFlowPage via "Simulasi Alarm"
+    await tester.ensureVisible(
+      find.byKey(const Key('combo-test-full-alarm-button')),
+    );
+    await tester.tap(find.byKey(const Key('combo-test-full-alarm-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ring-clock-hero')), findsOneWidget);
+  });
 }

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/features/challenges/models/challenge_combination_draft.dart';
+import 'package:wakequest/features/challenges/presentation/challenge_combination_page.dart';
 
 class ChallengeSequenceSection extends StatelessWidget {
   const ChallengeSequenceSection({
@@ -204,6 +206,39 @@ class ChallengeSequenceSection extends StatelessWidget {
                   ? 'Tambah Tantangan'
                   : 'Tambah Tantangan Berikutnya',
               style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            key: const Key('open-challenge-combination-button'),
+            onPressed: () async {
+              final updated = await Navigator.of(context)
+                  .push<List<AlarmChallengeConfig>>(
+                MaterialPageRoute(
+                  builder: (_) => ChallengeCombinationPage(
+                    initialDraft: ChallengeCombinationDraft(
+                      alarmLabel: 'Pengaturan Alarm',
+                      steps: challenges,
+                    ),
+                  ),
+                ),
+              );
+              if (updated != null) {
+                onChanged(_normalize(updated));
+              }
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: WakeQuestColors.popPurple.withValues(alpha: 0.35),
+              foregroundColor: WakeQuestColors.ink,
+              padding: const EdgeInsets.symmetric(vertical: 11),
+            ),
+            icon: const Icon(Icons.layers_rounded, size: 18),
+            label: const Text(
+              'Atur Gabungan & Uji Coba',
+              style: TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
+import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/challenges/models/challenge_combination_draft.dart';
 import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
@@ -8,6 +9,9 @@ import 'package:wakequest/features/challenges/presentation/challenge_runner_page
 import 'package:wakequest/features/challenges/presentation/widgets/challenge_difficulty_selector.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/multi_challenge_picker.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/selected_challenge_summary_card.dart';
+import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
+import 'package:wakequest/features/ringing/presentation/alarm_ring_flow_page.dart';
+import 'package:wakequest/features/ringing/presentation/widgets/alarm_completion_summary_sheet.dart';
 
 /// Dedicated Neo-Brutalist Pop page for building, ordering, tuning, and testing
 /// a multi-challenge combination chain attached to a WakeQuest alarm.
@@ -150,7 +154,7 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
 
   Future<void> _previewCombination() async {
     if (_draft.steps.isEmpty) return;
-    await Navigator.of(context).push<ChallengeRunResult>(
+    final result = await Navigator.of(context).push<ChallengeRunResult>(
       MaterialPageRoute(
         builder: (_) => ChallengeRunnerPage(
           session: ChallengeRunSession(
@@ -160,6 +164,50 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
         ),
       ),
     );
+    if (result == null || !mounted) return;
+    final msg = result.emergencyStopped
+        ? 'Simulasi dihentikan darurat (${result.completedCount}/${result.totalCount} selesai).'
+        : 'Simulasi lulus ${result.completedCount}/${result.totalCount} tantangan dalam ${result.totalAttempts} percobaan!';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _previewFullAlarmFlow() async {
+    final now = DateTime.now();
+    final mockAlarm = Alarm(
+      id: 999,
+      label: '${_draft.alarmLabel} (Simulasi)',
+      hour: now.hour,
+      minute: now.minute,
+      challenges: _draft.steps,
+      wakeupCheckDelayMin: 5,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final summary = await Navigator.of(context).push<AlarmCompletionSummary>(
+      MaterialPageRoute(
+        builder: (_) => AlarmRingFlowPage(
+          initialSession: AlarmRingSession.fromAlarm(mockAlarm, now: now),
+        ),
+      ),
+    );
+    if (summary == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Simulasi alarm selesai: ${summary.challengesCompleted}/${summary.totalChallenges} tantangan.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   @override
@@ -276,6 +324,59 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
                           ],
                         ),
                       ],
+                      const SizedBox(height: 12),
+                      Row(
+                        key: const Key('combo-test-drive-panel'),
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              key: const Key('combo-test-challenges-button'),
+                              onPressed: _draft.steps.isEmpty
+                                  ? null
+                                  : _previewCombination,
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                minimumSize: const Size(0, 38),
+                              ),
+                              icon: const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 17,
+                              ),
+                              label: const Text(
+                                'Uji Tantangan',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton.icon(
+                              key: const Key('combo-test-full-alarm-button'),
+                              onPressed: _previewFullAlarmFlow,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: WakeQuestColors.popLime,
+                                foregroundColor: WakeQuestColors.ink,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                minimumSize: const Size(0, 38),
+                              ),
+                              icon: const Icon(
+                                Icons.notifications_active_rounded,
+                                size: 16,
+                              ),
+                              label: const Text(
+                                'Simulasi Alarm',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
