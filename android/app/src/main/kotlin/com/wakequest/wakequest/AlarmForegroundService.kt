@@ -18,6 +18,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -35,6 +36,74 @@ class AlarmForegroundService : Service() {
 
         @Volatile
         private var runningInstance: AlarmForegroundService? = null
+
+        @Volatile
+        private var currentVibrationPattern: String = "OFF"
+
+        @Volatile
+        private var isVibratingNow: Boolean = false
+
+        fun resolveVibrationTimings(patternCode: String): LongArray? {
+            return when (patternCode.trim().uppercase()) {
+                "OFF" -> null
+                "HEARTBEAT" -> longArrayOf(0, 200, 150, 200, 700)
+                "STRONG" -> longArrayOf(0, 800, 300)
+                "PULSE" -> longArrayOf(0, 250, 250, 250, 500)
+                else -> longArrayOf(0, 500, 500)
+            }
+        }
+
+        private fun getSystemVibrator(context: Context): Vibrator? {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vm?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+        }
+
+        fun startVibrationCompat(context: Context, patternCode: String, repeat: Boolean = true): Boolean {
+            val normalized = patternCode.trim().uppercase()
+            val timings = resolveVibrationTimings(normalized)
+            if (timings == null) {
+                stopVibrationCompat(context)
+                return false
+            }
+            val vib = getSystemVibrator(context) ?: return false
+            if (!vib.hasVibrator()) return false
+            val repeatIndex = if (repeat) 0 else -1
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val effect = VibrationEffect.createWaveform(timings, repeatIndex)
+                val attrs = VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_ALARM)
+                    .build()
+                vib.vibrate(effect, attrs)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vib.vibrate(VibrationEffect.createWaveform(timings, repeatIndex))
+            } else {
+                @Suppress("DEPRECATION")
+                vib.vibrate(timings, repeatIndex)
+            }
+            currentVibrationPattern = normalized
+            isVibratingNow = repeat
+            return true
+        }
+
+        fun stopVibrationCompat(context: Context): Boolean {
+            runningInstance?.vibrator?.cancel()
+            getSystemVibrator(context)?.cancel()
+            currentVibrationPattern = "OFF"
+            isVibratingNow = false
+            return true
+        }
+
+        fun getVibrationStatus(): Map<String, Any> {
+            return mapOf(
+                "isVibrating" to isVibratingNow,
+                "pattern" to currentVibrationPattern
+            )
+        }
 
         fun getGentleWakeStatus(): Map<String, Any> {
             val instance = runningInstance
@@ -331,28 +400,8 @@ class AlarmForegroundService : Service() {
     }
 
     private fun startVibration(patternCode: String) {
-        if (patternCode == "OFF") return
-
-        vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            vm.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        }
-
-        val timings = when (patternCode) {
-            "HEARTBEAT" -> longArrayOf(0, 200, 150, 200, 700)
-            "STRONG" -> longArrayOf(0, 800, 300)
-            else -> longArrayOf(0, 500, 500)
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator?.vibrate(VibrationEffect.createWaveform(timings, 0))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator?.vibrate(timings, 0)
-        }
+        vibrator = getSystemVibrator(applicationContext)
+        startVibrationCompat(applicationContext, patternCode, repeat = true)
     }
 
     private fun startAlarmAudioWithGentleWake(soundSource: String, soundUri: String) {
@@ -410,7 +459,7 @@ class AlarmForegroundService : Service() {
 
     private fun stopRinging() {
         stopAudioPlayer()
-        vibrator?.cancel()
+        stopVibrationCompat(applicationContext)
         if (wakeLock?.isHeld == true) {
             wakeLock?.release()
         }

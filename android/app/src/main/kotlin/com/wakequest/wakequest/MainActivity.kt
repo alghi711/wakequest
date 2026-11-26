@@ -203,6 +203,28 @@ class MainActivity : FlutterActivity() {
                         result.success(AlarmForegroundService.setGentleWakePaused(paused))
                     }
 
+                    "startAlarmVibration" -> {
+                        val pattern = call.argument<String>("pattern") ?: "STANDARD"
+                        val repeat = call.argument<Boolean>("repeat") ?: true
+                        result.success(
+                            AlarmForegroundService.startVibrationCompat(
+                                applicationContext,
+                                pattern,
+                                repeat
+                            )
+                        )
+                    }
+
+                    "stopAlarmVibration" -> {
+                        result.success(
+                            AlarmForegroundService.stopVibrationCompat(applicationContext)
+                        )
+                    }
+
+                    "getVibrationStatus" -> {
+                        result.success(AlarmForegroundService.getVibrationStatus())
+                    }
+
                     "startAlarmForegroundService" -> {
                         val alarmId = call.argument<Int>("alarmId") ?: -1
                         if (alarmId <= 0) {
