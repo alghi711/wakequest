@@ -61,6 +61,8 @@ class _WakeUpHistoryPanelState extends State<WakeUpHistoryPanel> {
   Widget build(BuildContext context) {
     final filtered = _filteredEntries;
     final earliest = _earliestEntry;
+    final emergencyCount =
+        widget.entries.where((e) => e.emergencyStopped).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -129,11 +131,50 @@ class _WakeUpHistoryPanelState extends State<WakeUpHistoryPanel> {
               ChoiceChip(
                 key: ValueKey('history-filter-${f.name}'),
                 selected: _filter == f,
-                label: Text(f.label),
+                label: Text(
+                  f == WakeHistoryFilter.emergency && emergencyCount > 0
+                      ? '${f.label} ($emergencyCount)'
+                      : f.label,
+                ),
                 onSelected: (_) => setState(() => _filter = f),
               ),
           ],
         ),
+        if (emergencyCount > 0 && _filter != WakeHistoryFilter.emergency) ...[
+          const SizedBox(height: 10),
+          BrutalBox(
+            key: const ValueKey('history-emergency-summary-banner'),
+            color: WakeQuestColors.popPink.withValues(alpha: 0.25),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            shadowOffset: const Offset(2, 2),
+            onTap: () => setState(() => _filter = WakeHistoryFilter.emergency),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.emergency_rounded,
+                  size: 18,
+                  color: WakeQuestColors.ink,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '$emergencyCount kejadian Hentikan Darurat tercatat · Ketuk untuk meninjau',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: WakeQuestColors.ink,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: WakeQuestColors.ink,
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         BrutalFolderCard(
           tabColor: WakeQuestColors.popPurple,
@@ -245,67 +286,180 @@ class _WakeHistoryTile extends StatelessWidget {
   final WakeUpHistoryEntry entry;
   final bool highlighted;
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: ValueKey('wake-history-row-${entry.id}'),
-      padding: highlighted
-          ? const EdgeInsets.all(8)
-          : const EdgeInsets.symmetric(vertical: 2),
-      decoration: highlighted
-          ? BoxDecoration(
-              color: WakeQuestColors.popYellow.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: WakeQuestColors.ink, width: 1.5),
-            )
-          : null,
-      child: Row(
-        children: [
-          BrutalIconSquare(
-            icon: entry.emergencyStopped
-                ? Icons.emergency_rounded
-                : entry.snoozeCount == 0
-                    ? Icons.wb_sunny_rounded
-                    : Icons.snooze_rounded,
-            color: entry.emergencyStopped
-                ? WakeQuestColors.popPink
-                : entry.snoozeCount == 0
-                    ? WakeQuestColors.popLime
-                    : WakeQuestColors.popYellow,
-            size: 38,
-            iconSize: 18,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
+  void _showEmergencyDetails(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: WakeQuestColors.canvas,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        side: BorderSide(color: WakeQuestColors.ink, width: 2.2),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${entry.dateLabel} · ${entry.alarmLabel}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13.5,
+                Row(
+                  children: [
+                    const BrutalIconSquare(
+                      icon: Icons.emergency_rounded,
+                      color: WakeQuestColors.popPink,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Catatan Hentikan Darurat',
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w900,
+                              color: WakeQuestColors.ink,
+                            ),
+                          ),
+                          Text(
+                            '${entry.dateLabel} · ${entry.formattedWakeTime} · ${entry.alarmLabel}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: WakeQuestColors.inkMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Alarm ini dihentikan langsung melalui tombol Hentikan Darurat tanpa menyelesaikan tantangan bangun. Kejadian ini ditandai khusus agar akurasi statistik tantangan tetap transparan.',
+                  style: TextStyle(
+                    fontSize: 13,
                     color: WakeQuestColors.ink,
+                    height: 1.4,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  entry.emergencyStopped
-                      ? 'Hentikan Darurat · Snooze ${entry.snoozeCount}×'
-                      : 'Tantangan ${entry.challengesCompleted}/${entry.challengesTotal} · Snooze ${entry.snoozeCount}× · Rutinitas ${entry.routineCompletionPercent}%',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: WakeQuestColors.inkMuted,
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    key: const ValueKey('close-emergency-detail-btn'),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Mengerti'),
                   ),
                 ),
               ],
             ),
           ),
-          BrutalTag(
-            label: entry.formattedWakeTime,
-            color: WakeQuestColors.popYellow,
-          ),
-        ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bgColor = highlighted
+        ? WakeQuestColors.popYellow.withValues(alpha: 0.25)
+        : entry.emergencyStopped
+            ? WakeQuestColors.popPink.withValues(alpha: 0.14)
+            : null;
+
+    return InkWell(
+      onTap: entry.emergencyStopped ? () => _showEmergencyDetails(context) : null,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        key: ValueKey('wake-history-row-${entry.id}'),
+        padding: (highlighted || entry.emergencyStopped)
+            ? const EdgeInsets.all(10)
+            : const EdgeInsets.symmetric(vertical: 2),
+        decoration: (highlighted || entry.emergencyStopped)
+            ? BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: WakeQuestColors.ink,
+                  width: entry.emergencyStopped ? 1.8 : 1.5,
+                ),
+              )
+            : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                BrutalIconSquare(
+                  icon: entry.emergencyStopped
+                      ? Icons.emergency_rounded
+                      : entry.snoozeCount == 0
+                          ? Icons.wb_sunny_rounded
+                          : Icons.snooze_rounded,
+                  color: entry.emergencyStopped
+                      ? WakeQuestColors.popPink
+                      : entry.snoozeCount == 0
+                          ? WakeQuestColors.popLime
+                          : WakeQuestColors.popYellow,
+                  size: 38,
+                  iconSize: 18,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${entry.dateLabel} · ${entry.alarmLabel}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                          color: WakeQuestColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        entry.emergencyStopped
+                            ? 'Dihentikan langsung tanpa tantangan · Snooze ${entry.snoozeCount}×'
+                            : 'Tantangan ${entry.challengesCompleted}/${entry.challengesTotal} · Snooze ${entry.snoozeCount}× · Rutinitas ${entry.routineCompletionPercent}%',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: WakeQuestColors.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                BrutalTag(
+                  label: entry.formattedWakeTime,
+                  color: WakeQuestColors.popYellow,
+                ),
+              ],
+            ),
+            if (entry.emergencyStopped) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  BrutalTag(
+                    key: ValueKey('emergency-marker-badge-${entry.id}'),
+                    icon: Icons.warning_amber_rounded,
+                    label: 'HENTIKAN DARURAT',
+                    color: WakeQuestColors.popPink,
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Ketuk untuk detail',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: WakeQuestColors.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

@@ -36,5 +36,22 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('history-filter-onTime')));
     await tester.pumpAndSettle();
     expect(find.text('RIWAYAT BANGUN (3)'), findsOneWidget);
+
+    // Tap emergency summary banner -> switches to emergency view with explicit badge & detail modal
+    await tester.tap(
+      find.byKey(const ValueKey('history-emergency-summary-banner')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('emergency-marker-badge-7')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('wake-history-row-7')));
+    await tester.pumpAndSettle();
+    expect(find.text('Catatan Hentikan Darurat'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('close-emergency-detail-btn')));
+    await tester.pumpAndSettle();
   });
 }
