@@ -6,6 +6,7 @@ import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/emergency_stop_control.dart';
+import 'package:wakequest/features/ringing/presentation/widgets/gentle_wake_panel.dart';
 
 enum AlarmRingAction {
   startChallenge,
@@ -56,6 +57,8 @@ class _AlarmRingPageState extends State<AlarmRingPage> {
   late AlarmRingSession _session;
   late DateTime _now;
   Timer? _clockTimer;
+  Timer? _gentleWakeTimer;
+  bool _isRampPaused = false;
 
   @override
   void initState() {
@@ -68,13 +71,36 @@ class _AlarmRingPageState extends State<AlarmRingPage> {
           setState(() => _now = DateTime.now());
         }
       });
+      if (_session.alarm.gentleWakeEnabled) {
+        _gentleWakeTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+          if (!mounted || _isRampPaused || !_session.isSoundPlaying) return;
+          if (_session.currentVolumePercent < _session.alarm.volumeMax) {
+            _stepGentleWakeVolume(5);
+          }
+        });
+      }
     }
   }
 
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _gentleWakeTimer?.cancel();
     super.dispose();
+  }
+
+  void _stepGentleWakeVolume([int delta = 10]) {
+    final maxSafe = _session.alarm.volumeMax;
+    final nextVol = (_session.currentVolumePercent + delta).clamp(0, maxSafe);
+    if (nextVol != _session.currentVolumePercent) {
+      setState(() {
+        _session = _session.copyWith(currentVolumePercent: nextVol);
+      });
+    }
+  }
+
+  void _toggleRampPause() {
+    setState(() => _isRampPaused = !_isRampPaused);
   }
 
   void _handlePrimaryAction() {
@@ -299,6 +325,18 @@ class _AlarmRingPageState extends State<AlarmRingPage> {
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Gentle Wake live volume ramp panel
+                  GentleWakePanel(
+                    gentleWakeEnabled: alarm.gentleWakeEnabled,
+                    volumeStart: alarm.volumeStart,
+                    volumeMax: alarm.volumeMax,
+                    currentVolumePercent: _session.currentVolumePercent,
+                    isRampPaused: _isRampPaused,
+                    onStepVolume: () => _stepGentleWakeVolume(10),
+                    onToggleRampPause: _toggleRampPause,
                   ),
                   const SizedBox(height: 16),
 

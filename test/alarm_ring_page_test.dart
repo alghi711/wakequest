@@ -107,4 +107,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(dismissed, isNotNull);
   });
+
+  testWidgets(
+      'GentleWakePanel ramps volume incrementally without exceeding safe volumeMax',
+      (tester) async {
+    final fixedNow = DateTime(2026, 11, 26, 5, 30, 0);
+    final session = AlarmRingSession.fromAlarm(
+      Alarm(
+        id: 5,
+        label: 'Gentle Test',
+        hour: 5,
+        minute: 30,
+        gentleWakeEnabled: true,
+        volumeStart: 65,
+        volumeMax: 80,
+        createdAt: fixedNow,
+        updatedAt: fixedNow,
+      ),
+      now: fixedNow,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: AlarmRingPage(session: session, initialNow: fixedNow),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('gentle-wake-panel')), findsOneWidget);
+    expect(find.text('Volume saat ini: 65%'), findsOneWidget);
+    expect(find.text('Naik Bertahap'), findsOneWidget);
+
+    // Pause and resume ramp toggle
+    await tester.ensureVisible(
+      find.byKey(const Key('gentle-wake-pause-ramp-button')),
+    );
+    await tester.tap(find.byKey(const Key('gentle-wake-pause-ramp-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ramp Dijeda'), findsOneWidget);
+
+    // Step volume +10% -> 75%
+    await tester.tap(find.byKey(const Key('gentle-wake-step-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Volume saat ini: 75%'), findsOneWidget);
+
+    // Step volume +10% again -> capped safely at 80%
+    await tester.tap(find.byKey(const Key('gentle-wake-step-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Volume saat ini: 80%'), findsOneWidget);
+    expect(find.text('Batas Aman Tercapai'), findsOneWidget);
+  });
 }
