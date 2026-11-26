@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
@@ -10,9 +11,11 @@ class QuickAlarmPage extends StatefulWidget {
   const QuickAlarmPage({
     super.key,
     required this.repository,
+    this.initialNow,
   });
 
   final AlarmRepository repository;
+  final DateTime? initialNow;
 
   @override
   State<QuickAlarmPage> createState() => _QuickAlarmPageState();
@@ -20,21 +23,26 @@ class QuickAlarmPage extends StatefulWidget {
 
 class _QuickAlarmPageState extends State<QuickAlarmPage> {
   static const List<int> _presetMinutes = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+  static const int _maxTotalMinutes = 23 * 60 + 59;
 
-  int _selectedMinutes = 30;
+  int _hours = 0;
+  int _minutes = 30;
   bool _enableMathChallenge = true;
   final TextEditingController _labelController = TextEditingController();
-  DateTime _now = DateTime.now();
+  late DateTime _now;
   Timer? _clockTimer;
 
   @override
   void initState() {
     super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() => _now = DateTime.now());
-      }
-    });
+    _now = widget.initialNow ?? DateTime.now();
+    if (widget.initialNow == null) {
+      _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) {
+          setState(() => _now = DateTime.now());
+        }
+      });
+    }
   }
 
   @override
@@ -44,9 +52,41 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
     super.dispose();
   }
 
-  DateTime get _targetTime => _now.add(Duration(minutes: _selectedMinutes));
+  int get _totalMinutes => _hours * 60 + _minutes;
+  bool get _isDurationValid => _totalMinutes >= 1;
+  DateTime get _targetTime => _now.add(Duration(minutes: _totalMinutes));
+
+  String get _targetDayLabel {
+    final target = _targetTime;
+    final today = DateTime(_now.year, _now.month, _now.day);
+    final tgtDay = DateTime(target.year, target.month, target.day);
+    final diffDays = tgtDay.difference(today).inDays;
+    if (diffDays == 0) return 'Hari ini';
+    if (diffDays == 1) return 'Besok';
+    return '$diffDays hari lagi';
+  }
+
+  void _setTotalMinutes(int total) {
+    final clamped = total.clamp(0, _maxTotalMinutes);
+    HapticFeedback.selectionClick();
+    setState(() {
+      _hours = clamped ~/ 60;
+      _minutes = clamped % 60;
+    });
+  }
+
+  void _stepHours(int delta) {
+    final nextHours = (_hours + delta).clamp(0, 23);
+    HapticFeedback.selectionClick();
+    setState(() => _hours = nextHours);
+  }
+
+  void _stepMinutes(int delta) {
+    _setTotalMinutes(_totalMinutes + delta);
+  }
 
   String _formatDuration(int minutes) {
+    if (minutes <= 0) return '0 menit';
     final h = minutes ~/ 60;
     final m = minutes % 60;
     if (h > 0 && m > 0) return '$h jam $m menit';
@@ -61,11 +101,13 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
   }
 
   void _startQuickAlarm() {
+    if (!_isDurationValid) return;
+
     final target = _targetTime;
     final rawLabel = _labelController.text.trim();
     final label = rawLabel.isNotEmpty
         ? rawLabel
-        : 'Quick Alarm (${_formatDuration(_selectedMinutes)})';
+        : 'Quick Alarm (${_formatDuration(_totalMinutes)})';
 
     final created = widget.repository.addAlarm(
       Alarm(
@@ -117,6 +159,7 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
         final existingQuickAlarms = widget.repository.alarms
             .where((a) => a.quickAlarm)
             .toList(growable: false);
+        final nowClock = _formatClock(_now);
         final targetClock = _formatClock(_targetTime);
 
         return Scaffold(
@@ -134,7 +177,7 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Hero target clock preview
+                    // Hero target clock & ring-time summary card
                     Container(
                       key: const Key('quick-alarm-hero'),
                       padding: const EdgeInsets.all(22),
@@ -146,8 +189,10 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                           colors: [Color(0xFF1F304D), Color(0xFF151F32)],
                         ),
                         border: Border.all(
-                          color:
-                              WakeQuestColors.infoBlue.withValues(alpha: 0.45),
+                          color: _isDurationValid
+                              ? WakeQuestColors.infoBlue.withValues(alpha: 0.45)
+                              : WakeQuestColors.emergencyRed
+                                  .withValues(alpha: 0.55),
                         ),
                       ),
                       child: Column(
@@ -172,7 +217,7 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                                 ),
                                 SizedBox(width: 5),
                                 Text(
-                                  'Bangunkan saya dalam',
+                                  'Ringkasan Waktu Berbunyi',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
@@ -184,7 +229,7 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            _formatDuration(_selectedMinutes),
+                            _formatDuration(_totalMinutes),
                             key: const Key('quick-alarm-duration-display'),
                             style: const TextStyle(
                               fontSize: 38,
@@ -194,15 +239,50 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 8),
+                          if (_isDurationValid)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: WakeQuestColors.bgDark
+                                    .withValues(alpha: 0.52),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: WakeQuestColors.borderDark,
+                                ),
+                              ),
+                              child: Text(
+                                '$nowClock → $_targetDayLabel, $targetClock',
+                                key: const Key('quick-alarm-target-clock'),
+                                style: const TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: WakeQuestColors.accentSoft,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            )
+                          else
+                            const Text(
+                              'Durasi minimal 1 menit untuk menjadwalkan alarm.',
+                              key: Key('quick-alarm-duration-error'),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: WakeQuestColors.emergencyRed,
+                              ),
+                            ),
+                          const SizedBox(height: 10),
                           Text(
-                            'Berbunyi pukul $targetClock (sekali pakai)',
-                            key: const Key('quick-alarm-target-clock'),
+                            _enableMathChallenge
+                                ? 'Sekali pakai · Dengan Math Challenge (Mudah)'
+                                : 'Sekali pakai · Tanpa tantangan',
                             style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w500,
-                              color: WakeQuestColors.accentSoft,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                              fontSize: 12,
+                              color: WakeQuestColors.textSecondaryDark,
                             ),
                           ),
                         ],
@@ -210,7 +290,7 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Duration presets
+                    // Custom Hours & Minutes Input Card
                     Container(
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
@@ -222,14 +302,86 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Pilih Durasi Cepat',
+                            'Atur Durasi Manual',
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w700,
                               color: WakeQuestColors.textPrimaryDark,
                             ),
                           ),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _DurationStepperBox(
+                                  label: 'Jam',
+                                  value: _hours.toString().padLeft(2, '0'),
+                                  decKey: const Key('quick-hour-dec'),
+                                  incKey: const Key('quick-hour-inc'),
+                                  onDecrement: _hours > 0
+                                      ? () => _stepHours(-1)
+                                      : null,
+                                  onIncrement: _hours < 23
+                                      ? () => _stepHours(1)
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _DurationStepperBox(
+                                  label: 'Menit',
+                                  value: _minutes.toString().padLeft(2, '0'),
+                                  decKey: const Key('quick-minute-dec'),
+                                  incKey: const Key('quick-minute-inc'),
+                                  onDecrement: _totalMinutes > 0
+                                      ? () => _stepMinutes(-1)
+                                      : null,
+                                  onIncrement: _totalMinutes < _maxTotalMinutes
+                                      ? () => _stepMinutes(1)
+                                      : null,
+                                ),
+                              ),
+                            ],
+                          ),
                           const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              ActionChip(
+                                key: const Key('quick-nudge-minus5'),
+                                label: const Text('-5 mnt'),
+                                onPressed: _totalMinutes >= 5
+                                    ? () => _stepMinutes(-5)
+                                    : () => _setTotalMinutes(0),
+                              ),
+                              ActionChip(
+                                key: const Key('quick-nudge-plus5'),
+                                label: const Text('+5 mnt'),
+                                onPressed: () => _stepMinutes(5),
+                              ),
+                              ActionChip(
+                                key: const Key('quick-nudge-plus15'),
+                                label: const Text('+15 mnt'),
+                                onPressed: () => _stepMinutes(15),
+                              ),
+                              ActionChip(
+                                key: const Key('quick-nudge-plus30'),
+                                label: const Text('+30 mnt'),
+                                onPressed: () => _stepMinutes(30),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 26),
+                          const Text(
+                            'Preset Cepat',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: WakeQuestColors.textPrimaryDark,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
@@ -238,10 +390,8 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                                 ChoiceChip(
                                   key: Key('quick-preset-$mins'),
                                   label: Text(_formatDuration(mins)),
-                                  selected: _selectedMinutes == mins,
-                                  onSelected: (_) {
-                                    setState(() => _selectedMinutes = mins);
-                                  },
+                                  selected: _totalMinutes == mins,
+                                  onSelected: (_) => _setTotalMinutes(mins),
                                 ),
                             ],
                           ),
@@ -415,10 +565,12 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                     height: 52,
                     child: FilledButton.icon(
                       key: const Key('quick-alarm-start-button'),
-                      onPressed: _startQuickAlarm,
+                      onPressed: _isDurationValid ? _startQuickAlarm : null,
                       icon: const Icon(Icons.bolt_rounded),
                       label: Text(
-                        'Mulai Quick Alarm ($targetClock)',
+                        _isDurationValid
+                            ? 'Mulai Quick Alarm ($targetClock)'
+                            : 'Pilih Durasi Minimal 1 Menit',
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -432,6 +584,77 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _DurationStepperBox extends StatelessWidget {
+  const _DurationStepperBox({
+    required this.label,
+    required this.value,
+    required this.decKey,
+    required this.incKey,
+    required this.onDecrement,
+    required this.onIncrement,
+  });
+
+  final String label;
+  final String value;
+  final Key decKey;
+  final Key incKey;
+  final VoidCallback? onDecrement;
+  final VoidCallback? onIncrement;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: WakeQuestColors.bgDark.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: WakeQuestColors.borderDark),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: WakeQuestColors.textSecondaryDark,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                key: decKey,
+                onPressed: onDecrement,
+                tooltip: 'Kurangi $label',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.remove_circle_outline_rounded),
+              ),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  color: WakeQuestColors.textPrimaryDark,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              IconButton(
+                key: incKey,
+                onPressed: onIncrement,
+                tooltip: 'Tambah $label',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.add_circle_outline_rounded),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

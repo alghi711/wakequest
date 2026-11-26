@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
+import 'package:wakequest/features/alarms/presentation/quick_alarm_page.dart';
 import 'package:wakequest/main.dart';
 
 PermissionRepository _grantedPermissions() => MockPermissionRepository(
@@ -30,9 +32,16 @@ void main() {
     expect(find.text('Alarm Cepat'), findsOneWidget);
     expect(find.byKey(const Key('existing-quick-3')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('quick-preset-15')));
+    final preset15 = find.byKey(const Key('quick-preset-15'));
+    await tester.ensureVisible(preset15);
+    await tester.tap(preset15);
     await tester.pumpAndSettle();
-    expect(find.text('15 menit'), findsWidgets);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('quick-alarm-duration-display')))
+          .data,
+      '15 menit',
+    );
 
     final labelField = find.byKey(const Key('quick-alarm-label-field'));
     await tester.ensureVisible(labelField);
@@ -47,5 +56,53 @@ void main() {
     expect(created.quickAlarm, isTrue);
     expect(created.enabled, isTrue);
     expect(created.repeatEnabled, isFalse);
+  });
+
+  testWidgets(
+      'Computes midnight rollover ring time and validates zero duration',
+      (WidgetTester tester) async {
+    final repo = MockAlarmRepository(initialAlarms: const []);
+    final lateNight = DateTime(2026, 11, 26, 23, 45);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: QuickAlarmPage(
+          repository: repo,
+          initialNow: lateNight,
+        ),
+      ),
+    );
+
+    // Default 30 min from 23:45 => Besok, 00:15
+    expect(find.text('23:45 → Besok, 00:15'), findsOneWidget);
+
+    // Add 1 hour via stepper -> 1 jam 30 menit => Besok, 01:15
+    await tester.tap(find.byKey(const Key('quick-hour-inc')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('quick-alarm-duration-display')))
+          .data,
+      '1 jam 30 menit',
+    );
+    expect(find.text('23:45 → Besok, 01:15'), findsOneWidget);
+
+    // Reduce to 0 minutes -> error shown & start disabled
+    final preset5 = find.byKey(const Key('quick-preset-5'));
+    await tester.ensureVisible(preset5);
+    await tester.tap(preset5);
+    await tester.pumpAndSettle();
+
+    final minus5 = find.byKey(const Key('quick-nudge-minus5'));
+    await tester.ensureVisible(minus5);
+    await tester.tap(minus5);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('quick-alarm-duration-error')), findsOneWidget);
+    final startBtn = tester.widget<FilledButton>(
+      find.byKey(const Key('quick-alarm-start-button')),
+    );
+    expect(startBtn.onPressed, isNull);
   });
 }
