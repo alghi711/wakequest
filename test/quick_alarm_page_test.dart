@@ -105,4 +105,31 @@ void main() {
     );
     expect(startBtn.onPressed, isNull);
   });
+
+  testWidgets('Selecting a preset card uses its scenario label when label is blank',
+      (WidgetTester tester) async {
+    final repo = MockAlarmRepository(initialAlarms: const []);
+    final now = DateTime(2026, 11, 26, 14, 0);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: QuickAlarmPage(repository: repo, initialNow: now),
+      ),
+    );
+
+    final preset20 = find.byKey(const Key('quick-preset-20'));
+    await tester.ensureVisible(preset20);
+    await tester.tap(preset20);
+    await tester.pumpAndSettle();
+
+    expect(find.text('14:00 → Hari ini, 14:20'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('quick-alarm-start-button')));
+    await tester.pumpAndSettle();
+
+    expect(repo.alarms.length, 1);
+    expect(repo.alarms.first.label, 'Power Nap (20 menit)');
+    expect(repo.alarms.first.formattedTime, '14:20');
+  });
 }

@@ -6,6 +6,7 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
+import 'package:wakequest/features/alarms/presentation/widgets/quick_duration_presets.dart';
 
 class QuickAlarmPage extends StatefulWidget {
   const QuickAlarmPage({
@@ -22,11 +23,11 @@ class QuickAlarmPage extends StatefulWidget {
 }
 
 class _QuickAlarmPageState extends State<QuickAlarmPage> {
-  static const List<int> _presetMinutes = [5, 10, 15, 20, 30, 45, 60, 90, 120];
   static const int _maxTotalMinutes = 23 * 60 + 59;
 
   int _hours = 0;
   int _minutes = 30;
+  String? _selectedScenarioHint;
   bool _enableMathChallenge = true;
   final TextEditingController _labelController = TextEditingController();
   late DateTime _now;
@@ -66,12 +67,13 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
     return '$diffDays hari lagi';
   }
 
-  void _setTotalMinutes(int total) {
+  void _setTotalMinutes(int total, {String? scenarioHint}) {
     final clamped = total.clamp(0, _maxTotalMinutes);
     HapticFeedback.selectionClick();
     setState(() {
       _hours = clamped ~/ 60;
       _minutes = clamped % 60;
+      _selectedScenarioHint = scenarioHint;
     });
   }
 
@@ -107,7 +109,9 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
     final rawLabel = _labelController.text.trim();
     final label = rawLabel.isNotEmpty
         ? rawLabel
-        : 'Quick Alarm (${_formatDuration(_totalMinutes)})';
+        : (_selectedScenarioHint != null
+            ? '$_selectedScenarioHint (${_formatDuration(_totalMinutes)})'
+            : 'Quick Alarm (${_formatDuration(_totalMinutes)})');
 
     final created = widget.repository.addAlarm(
       Alarm(
@@ -374,7 +378,7 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                           ),
                           const Divider(height: 26),
                           const Text(
-                            'Preset Cepat',
+                            'Preset Durasi Cepat',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
@@ -382,18 +386,14 @@ class _QuickAlarmPageState extends State<QuickAlarmPage> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final mins in _presetMinutes)
-                                ChoiceChip(
-                                  key: Key('quick-preset-$mins'),
-                                  label: Text(_formatDuration(mins)),
-                                  selected: _totalMinutes == mins,
-                                  onSelected: (_) => _setTotalMinutes(mins),
-                                ),
-                            ],
+                          QuickDurationPresetGrid(
+                            selectedMinutes: _totalMinutes,
+                            onSelectPreset: (preset) {
+                              _setTotalMinutes(
+                                preset.minutes,
+                                scenarioHint: preset.scenarioLabel,
+                              );
+                            },
                           ),
                         ],
                       ),
