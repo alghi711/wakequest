@@ -3,6 +3,7 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/features/routine_stats/models/routine_stats_models.dart';
 import 'package:wakequest/features/routine_stats/presentation/widgets/routine_checklist_widget.dart';
+import 'package:wakequest/features/routine_stats/presentation/widgets/routine_item_form_sheet.dart';
 
 /// Neo-Brutalist Pop hub page for Morning Routine checklist & Alarm Statistics
 /// running 100% locally on mock/local data.
@@ -180,13 +181,25 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
     );
   }
 
+  Future<void> _openAddActivitySheet() async {
+    final result = await RoutineItemFormSheet.show(
+      context,
+      nextOrderIndex: _items.length,
+    );
+    if (result != null &&
+        result.action == RoutineFormAction.saved &&
+        mounted) {
+      setState(() => _items.add(result.item));
+    }
+  }
+
   Widget _buildRoutineTab() {
     return RoutineChecklistWidget(
       items: _items,
       onToggleComplete: _toggleItem,
       onToggleSkip: _toggleSkip,
       onResetAll: _resetAllChecklist,
-      onOpenEditor: widget.onOpenRoutineEditor,
+      onOpenEditor: widget.onOpenRoutineEditor ?? _openAddActivitySheet,
     );
   }
 
