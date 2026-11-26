@@ -1,0 +1,70 @@
+import 'package:sqflite/sqflite.dart';
+import 'package:wakequest/core/database/database_schema.dart';
+
+typedef MigrationStep = Future<void> Function(Transaction txn);
+
+class DatabaseMigrations {
+  static const int currentVersion = 1;
+
+  static final Map<int, MigrationStep> _migrations = <int, MigrationStep>{
+    1: _migrateToV1,
+  };
+
+  static Future<void> onConfigure(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
+  }
+
+  static Future<void> onCreate(Database db, int version) async {
+    await onUpgrade(db, 0, version);
+  }
+
+  static Future<void> onUpgrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    await db.transaction((txn) async {
+      for (var nextVersion = oldVersion + 1;
+          nextVersion <= newVersion;
+          nextVersion++) {
+        final step = _migrations[nextVersion];
+        if (step != null) {
+          await step(txn);
+        }
+      }
+    });
+  }
+
+  static Future<void> _migrateToV1(Transaction txn) async {
+    for (final ddl in DbSchemaV1.createTableStatements) {
+      await txn.execute(ddl);
+    }
+    for (final indexSql in DbSchemaV1.createIndexStatements) {
+      await txn.execute(indexSql);
+    }
+
+    final isoNow = DateTime.now().toIso8601String();
+
+    for (final challenge in DbSchemaV1.defaultChallengesSeed(isoNow)) {
+      await txn.insert(
+        DbTables.challenges,
+        challenge,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+
+    final existingSettings = await txn.query(DbTables.appSettings, limit: 1);
+    if (existingSettings.isEmpty) {
+      await txn.insert(DbTables.appSettings, {
+        'default_snooze_minutes': 5,
+        'max_snooze_count': 3,
+        'gentle_wake_enabled': 1,
+        'safe_volume_limit': 80,
+        'theme_mode': 'LIGHT',
+        'onboarding_completed': 0,
+        'created_at': isoNow,
+        'updated_at': isoNow,
+      });
+    }
+  }
+}
