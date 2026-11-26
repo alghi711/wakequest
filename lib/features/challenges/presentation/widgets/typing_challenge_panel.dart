@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
+import 'package:wakequest/core/services/challenges/typing_challenge_engine.dart';
 
 /// Interactive Neo-Brutalist Pop Typing Challenge widget with live per-character
 /// matching feedback and difficulty-based sentence pools.
@@ -24,46 +25,19 @@ class TypingChallengePanel extends StatefulWidget {
   final String? sentenceOverride;
   final int? seed;
 
-  static const Map<ChallengeDifficulty, List<String>> sentenceBank = {
-    ChallengeDifficulty.easy: [
-      'Pagi ini aku bangun segar',
-      'Hari baru semangat baru',
-      'Mulai hari dengan senyum',
-      'Bangun pagi raih mimpi',
-    ],
-    ChallengeDifficulty.medium: [
-      'Langkah kecil pagi ini membawa hasil besar',
-      'Fokus pada tujuan dan jangan tunda lagi',
-      'Disiplin pagi hari membentuk kebiasaan hebat',
-      'Setiap pagi adalah kesempatan baru berkarya',
-    ],
-    ChallengeDifficulty.hard: [
-      'Bangun tepat waktu, minum air putih, lalu mulai aktivitas!',
-      'Konsistensi 1% setiap pagi mengalahkan rencana tanpa aksi.',
-      'Kendalikan pagimu sekarang, maka kamu kendalikan harimu!',
-    ],
-  };
+  static const Map<ChallengeDifficulty, List<String>> sentenceBank =
+      TypingChallengeEngine.sentenceBank;
 
   static String pickSentence(
     ChallengeDifficulty difficulty, {
     Random? random,
     String? exclude,
   }) {
-    final pool = sentenceBank[difficulty] ?? sentenceBank[ChallengeDifficulty.easy]!;
-    final candidates = exclude == null
-        ? pool
-        : pool.where((s) => s != exclude).toList(growable: false);
-    final effective = candidates.isEmpty ? pool : candidates;
-    final rng = random ?? Random();
-    return effective[rng.nextInt(effective.length)];
-  }
-
-  static String _normalize(String text, ChallengeDifficulty difficulty) {
-    final collapsed = text.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (difficulty == ChallengeDifficulty.hard) {
-      return collapsed;
-    }
-    return collapsed.toLowerCase();
+    return TypingChallengeEngine.generatePrompt(
+      difficulty,
+      random: random,
+      exclude: exclude,
+    ).sentence;
   }
 
   static bool matchesTarget(
@@ -71,7 +45,11 @@ class TypingChallengePanel extends StatefulWidget {
     String target,
     ChallengeDifficulty difficulty,
   ) {
-    return _normalize(typed, difficulty) == _normalize(target, difficulty);
+    return TypingChallengeEngine.evaluate(
+      typed: typed,
+      target: target,
+      difficulty: difficulty,
+    ).isExactMatch;
   }
 
   @override
