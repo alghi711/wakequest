@@ -5,10 +5,11 @@ import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
 import 'package:wakequest/features/challenges/presentation/challenge_runner_page.dart';
 import 'package:wakequest/features/challenges/presentation/widgets/math_challenge_panel.dart';
+import 'package:wakequest/features/challenges/presentation/widgets/memory_challenge_panel.dart';
 
 void main() {
   testWidgets(
-      'ChallengeRunnerPage steps through Math + remaining mock challenges and tracks attempts',
+      'ChallengeRunnerPage steps through Math + Memory + Typing challenges and tracks attempts',
       (tester) async {
     ChallengeRunResult? result;
 
@@ -19,6 +20,8 @@ void main() {
           mathProblemsOverride: const [
             MathProblem(expression: '7 + 5', answer: 12),
           ],
+          memorySequenceOverride: const [1, 3, 2],
+          memoryAutoHide: false,
           onCompleted: (r) => result = r,
         ),
       ),
@@ -49,16 +52,22 @@ void main() {
     expect(find.text('Tahap 2/3'), findsOneWidget);
     expect(find.text('Memory Challenge'), findsOneWidget);
 
-    // Complete step 2 -> advances to step 3 (Typing)
-    await tester.ensureVisible(
-      find.byKey(const Key('challenge-mock-solve-button')),
-    );
-    await tester.tap(find.byKey(const Key('challenge-mock-solve-button')));
+    // Complete step 2 (Memory: 1 -> 3 -> 2)
+    await tester.ensureVisible(find.byKey(const Key('memory-ready-button')));
+    await tester.tap(find.byKey(const Key('memory-ready-button')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('memory-tile-1')));
+    await tester.tap(find.byKey(const Key('memory-tile-1')));
+    await tester.tap(find.byKey(const Key('memory-tile-3')));
+    await tester.tap(find.byKey(const Key('memory-tile-2')));
     await tester.pumpAndSettle();
     expect(find.text('Tahap 3/3'), findsOneWidget);
     expect(find.text('Typing Challenge'), findsOneWidget);
 
     // Complete step 3 -> finishes entire sequence
+    await tester.ensureVisible(
+      find.byKey(const Key('challenge-mock-solve-button')),
+    );
     await tester.tap(find.byKey(const Key('challenge-mock-solve-button')));
     await tester.pumpAndSettle();
 
@@ -67,6 +76,56 @@ void main() {
     expect(result!.emergencyStopped, isFalse);
     expect(result!.completedCount, 3);
     expect(result!.totalAttempts, 4);
+  });
+
+  testWidgets(
+      'MemoryChallengePanel handles wrong tap reset and replay sequence cleanly',
+      (tester) async {
+    var completed = false;
+    final errors = <String>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: MemoryChallengePanel(
+              difficulty: ChallengeDifficulty.medium,
+              sequenceOverride: const [2, 4, 1],
+              autoHide: false,
+              onCompleted: () => completed = true,
+              onWrongAttempt: errors.add,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Start recall phase
+    await tester.tap(find.byKey(const Key('memory-ready-button')));
+    await tester.pumpAndSettle();
+
+    // Tap wrong tile first -> triggers error and resets progress
+    await tester.tap(find.byKey(const Key('memory-tile-1')));
+    await tester.pumpAndSettle();
+    expect(errors.length, 1);
+
+    // Replay sequence button returns to memorize phase
+    await tester.tap(find.byKey(const Key('memory-replay-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('memory-ready-button')), findsOneWidget);
+
+    // Recall correctly: 2 -> 4 -> 1
+    await tester.tap(find.byKey(const Key('memory-ready-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('memory-tile-2')));
+    await tester.tap(find.byKey(const Key('memory-tile-4')));
+    await tester.tap(find.byKey(const Key('memory-tile-1')));
+    await tester.pumpAndSettle();
+
+    expect(completed, isTrue);
   });
 
   testWidgets('MathChallengePanel supports multi-question progression, backspace, and clear',
