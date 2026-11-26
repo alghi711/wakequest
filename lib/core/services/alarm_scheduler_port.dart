@@ -16,6 +16,7 @@ class ScheduleResult {
 
 abstract class AlarmSchedulerPort {
   Future<ScheduleResult> scheduleAlarm(Alarm alarm);
+  Future<ScheduleResult> scheduleAt(Alarm alarm, DateTime triggerAt);
   Future<void> cancelAlarm(int alarmId);
   Future<void> rescheduleAll(List<Alarm> enabledAlarms);
 }
@@ -30,6 +31,16 @@ class NoopAlarmScheduler implements AlarmSchedulerPort {
       scheduled: trigger != null,
       exact: false,
       triggerAt: trigger,
+      fallbackReason: 'Non-Android / stub scheduler',
+    );
+  }
+
+  @override
+  Future<ScheduleResult> scheduleAt(Alarm alarm, DateTime triggerAt) async {
+    return ScheduleResult(
+      scheduled: alarm.enabled,
+      exact: false,
+      triggerAt: triggerAt,
       fallbackReason: 'Non-Android / stub scheduler',
     );
   }

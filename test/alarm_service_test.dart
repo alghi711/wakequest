@@ -22,6 +22,16 @@ class _StubScheduler implements AlarmSchedulerPort {
   }
 
   @override
+  Future<ScheduleResult> scheduleAt(Alarm alarm, DateTime triggerAt) async {
+    return ScheduleResult(
+      scheduled: alarm.enabled,
+      exact: exact,
+      triggerAt: triggerAt,
+      fallbackReason: exact ? null : 'EXACT_ALARM_PERMISSION_DENIED',
+    );
+  }
+
+  @override
   Future<void> cancelAlarm(int alarmId) async {}
 
   @override

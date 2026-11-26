@@ -52,11 +52,25 @@ class NativeAlarmScheduler implements AlarmSchedulerPort {
       );
     }
 
+    return scheduleAt(alarm, trigger);
+  }
+
+  @override
+  Future<ScheduleResult> scheduleAt(Alarm alarm, DateTime triggerAt) async {
+    if (!alarm.enabled) {
+      await cancelAlarm(alarm.id);
+      return const ScheduleResult(
+        scheduled: false,
+        exact: false,
+        fallbackReason: 'ALARM_DISABLED',
+      );
+    }
+
     if (kIsWeb) {
       return ScheduleResult(
         scheduled: false,
         exact: false,
-        triggerAt: trigger,
+        triggerAt: triggerAt,
         fallbackReason: 'WEB_PREVIEW_UNSUPPORTED',
       );
     }
@@ -66,7 +80,7 @@ class NativeAlarmScheduler implements AlarmSchedulerPort {
         'scheduleAlarm',
         <String, Object?>{
           'alarmId': alarm.id,
-          'triggerAtMillis': trigger.millisecondsSinceEpoch,
+          'triggerAtMillis': triggerAt.millisecondsSinceEpoch,
           'label': alarm.displayLabel,
           'soundSource': alarm.soundSource,
           'soundUri': alarm.soundUri ?? 'sunrise_chime',
@@ -84,21 +98,21 @@ class NativeAlarmScheduler implements AlarmSchedulerPort {
       return ScheduleResult(
         scheduled: raw?['scheduled'] as bool? ?? false,
         exact: raw?['exact'] as bool? ?? false,
-        triggerAt: trigger,
+        triggerAt: triggerAt,
         fallbackReason: raw?['fallbackReason'] as String?,
       );
     } on MissingPluginException {
       return ScheduleResult(
         scheduled: false,
         exact: false,
-        triggerAt: trigger,
+        triggerAt: triggerAt,
         fallbackReason: 'PLUGIN_UNAVAILABLE',
       );
     } on PlatformException catch (e) {
       return ScheduleResult(
         scheduled: false,
         exact: false,
-        triggerAt: trigger,
+        triggerAt: triggerAt,
         fallbackReason: e.code,
       );
     }

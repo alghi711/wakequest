@@ -24,6 +24,16 @@ class _TrackingScheduler implements AlarmSchedulerPort {
   }
 
   @override
+  Future<ScheduleResult> scheduleAt(Alarm alarm, DateTime triggerAt) async {
+    scheduled.add(alarm.id);
+    return ScheduleResult(
+      scheduled: true,
+      exact: exact,
+      triggerAt: triggerAt,
+    );
+  }
+
+  @override
   Future<void> cancelAlarm(int alarmId) async {
     cancelled.add(alarmId);
   }

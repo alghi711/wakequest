@@ -23,6 +23,16 @@ class _RecordingScheduler implements AlarmSchedulerPort {
   }
 
   @override
+  Future<ScheduleResult> scheduleAt(Alarm alarm, DateTime triggerAt) async {
+    scheduledIds.add(alarm.id);
+    return ScheduleResult(
+      scheduled: true,
+      exact: true,
+      triggerAt: triggerAt,
+    );
+  }
+
+  @override
   Future<void> cancelAlarm(int alarmId) async {
     cancelledIds.add(alarmId);
   }
