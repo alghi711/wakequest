@@ -4,6 +4,7 @@ import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/challenges/models/challenge_run_state.dart';
 import 'package:wakequest/features/challenges/presentation/challenge_runner_page.dart';
+import 'package:wakequest/features/challenges/presentation/widgets/challenge_difficulty_selector.dart';
 
 /// Dedicated screen for browsing all WakeQuest challenge types, building a
 /// multi-challenge sequence, tuning difficulty per item, and test-running it.
@@ -502,18 +503,12 @@ class _SelectedChallengeTile extends StatelessWidget {
             ],
           ),
           if (challenge.type.supportsDifficulty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              children: [
-                for (final diff in ChallengeDifficulty.values)
-                  ChoiceChip(
-                    key: Key('config-diff-$index-${diff.code}'),
-                    label: Text(diff.label),
-                    selected: challenge.difficulty == diff,
-                    onSelected: (_) => onDifficultyChanged(diff),
-                  ),
-              ],
+            const SizedBox(height: 10),
+            ChallengeDifficultySelector(
+              challengeType: challenge.type,
+              selected: challenge.difficulty,
+              keyPrefix: 'config-diff-$index',
+              onChanged: onDifficultyChanged,
             ),
           ],
         ],
