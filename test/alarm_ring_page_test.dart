@@ -50,9 +50,23 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const Key('ring-emergency-stop-button')),
     );
+    expect(find.byKey(const Key('ring-emergency-safety-note')), findsOneWidget);
     await tester.tap(find.byKey(const Key('ring-emergency-stop-button')));
     await tester.pumpAndSettle();
+
+    // Emergency confirmation dialog allows cancel or instant confirm without challenges
+    expect(find.byKey(const Key('emergency-stop-confirm-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('emergency-stop-cancel-button')));
+    await tester.pumpAndSettle();
+    expect(emergencyStopped, isNull);
+
+    await tester.tap(find.byKey(const Key('ring-emergency-stop-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('emergency-stop-confirm-button')));
+    await tester.pumpAndSettle();
     expect(emergencyStopped, isNotNull);
+    expect(emergencyStopped!.isSoundPlaying, isFalse);
+    expect(emergencyStopped!.isVibrating, isFalse);
   });
 
   testWidgets('AlarmRingPage supports direct dismiss when alarm has no challenges',

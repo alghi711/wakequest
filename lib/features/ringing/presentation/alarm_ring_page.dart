@@ -5,6 +5,7 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/alarm_challenge.dart';
 import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
+import 'package:wakequest/features/ringing/presentation/widgets/emergency_stop_control.dart';
 
 enum AlarmRingAction {
   startChallenge,
@@ -119,13 +120,18 @@ class _AlarmRingPageState extends State<AlarmRingPage> {
   }
 
   void _handleEmergencyStop() {
+    final stoppedSession = _session.copyWith(
+      isSoundPlaying: false,
+      isVibrating: false,
+    );
+    setState(() => _session = stoppedSession);
     if (widget.onEmergencyStop != null) {
-      widget.onEmergencyStop!(_session);
+      widget.onEmergencyStop!(stoppedSession);
     } else if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop(
         AlarmRingResult(
           action: AlarmRingAction.emergencyStopped,
-          session: _session,
+          session: stoppedSession,
         ),
       );
     }
@@ -407,20 +413,9 @@ class _AlarmRingPageState extends State<AlarmRingPage> {
                   const SizedBox(height: 12),
 
                   // Always-accessible Emergency Stop (never blocked by challenges)
-                  SizedBox(
-                    height: 48,
-                    child: FilledButton.icon(
-                      key: const Key('ring-emergency-stop-button'),
-                      onPressed: _handleEmergencyStop,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: WakeQuestColors.popPink,
-                        foregroundColor: WakeQuestColors.ink,
-                      ),
-                      icon: const Icon(Icons.emergency_rounded),
-                      label: const Text(
-                        'Hentikan Darurat (Tanpa Tantangan)',
-                      ),
-                    ),
+                  EmergencyStopControl(
+                    alarmLabel: alarm.displayLabel,
+                    onConfirmedEmergencyStop: _handleEmergencyStop,
                   ),
                 ],
               ),
