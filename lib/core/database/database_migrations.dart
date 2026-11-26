@@ -4,7 +4,7 @@ import 'package:wakequest/core/database/database_schema.dart';
 typedef MigrationStep = Future<void> Function(Transaction txn);
 
 class DatabaseMigrations {
-  static const int currentVersion = 5;
+  static const int currentVersion = 6;
 
   static final Map<int, MigrationStep> _migrations = <int, MigrationStep>{
     1: _migrateToV1,
@@ -12,6 +12,7 @@ class DatabaseMigrations {
     3: _migrateToV3,
     4: _migrateToV4,
     5: _migrateToV5,
+    6: _migrateToV6,
   };
 
   static Future<void> onConfigure(Database db) async {
@@ -199,5 +200,68 @@ class DatabaseMigrations {
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );
     }
+  }
+
+  /// v6: Normalizes `sequence_order` (contiguous 1..n per alarm) and `is_required`
+  /// (strictly 0 or 1), adds composite index, and installs SQLite guard triggers.
+  static Future<void> _migrateToV6(Transaction txn) async {
+    await txn.execute(
+      'UPDATE ${DbTables.alarmChallenges} '
+      'SET is_required = CASE WHEN is_required != 0 THEN 1 ELSE 0 END',
+    );
+
+    final alarmRows = await txn.rawQuery(
+      'SELECT DISTINCT alarm_id FROM ${DbTables.alarmChallenges}',
+    );
+    for (final alarmRow in alarmRows) {
+      final alarmId = alarmRow['alarm_id'] as int;
+      final items = await txn.query(
+        DbTables.alarmChallenges,
+        columns: ['id', 'sequence_order'],
+        where: 'alarm_id = ?',
+        whereArgs: [alarmId],
+        orderBy: 'sequence_order ASC, id ASC',
+      );
+      if (items.isEmpty) continue;
+
+      // Offset first to prevent UNIQUE(alarm_id, sequence_order) collisions
+      await txn.rawUpdate(
+        'UPDATE ${DbTables.alarmChallenges} '
+        'SET sequence_order = sequence_order + 100000 '
+        'WHERE alarm_id = ?',
+        [alarmId],
+      );
+      for (var i = 0; i < items.length; i++) {
+        await txn.update(
+          DbTables.alarmChallenges,
+          {'sequence_order': i + 1},
+          where: 'id = ?',
+          whereArgs: [items[i]['id']],
+        );
+      }
+    }
+
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_alarm_challenges_required_order '
+      'ON ${DbTables.alarmChallenges}(alarm_id, is_required DESC, sequence_order ASC)',
+    );
+
+    await txn.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_alarm_challenges_insert_guard
+      BEFORE INSERT ON ${DbTables.alarmChallenges}
+      WHEN NEW.is_required NOT IN (0, 1) OR NEW.sequence_order < 1
+      BEGIN
+        SELECT RAISE(ABORT, 'INVALID_ALARM_CHALLENGE_ORDER_OR_REQUIRED');
+      END
+    ''');
+
+    await txn.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_alarm_challenges_update_guard
+      BEFORE UPDATE ON ${DbTables.alarmChallenges}
+      WHEN NEW.is_required NOT IN (0, 1) OR NEW.sequence_order < 1
+      BEGIN
+        SELECT RAISE(ABORT, 'INVALID_ALARM_CHALLENGE_ORDER_OR_REQUIRED');
+      END
+    ''');
   }
 }
