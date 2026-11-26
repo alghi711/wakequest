@@ -4,6 +4,7 @@ import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/features/routine_stats/models/routine_stats_models.dart';
 import 'package:wakequest/features/routine_stats/presentation/widgets/routine_checklist_widget.dart';
 import 'package:wakequest/features/routine_stats/presentation/widgets/routine_item_form_sheet.dart';
+import 'package:wakequest/features/routine_stats/presentation/widgets/snooze_challenge_summary_card.dart';
 import 'package:wakequest/features/routine_stats/presentation/widgets/wake_up_history_panel.dart';
 
 /// Neo-Brutalist Pop hub page for Morning Routine checklist & Alarm Statistics
@@ -255,6 +256,8 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
             ),
           ],
         ),
+        const SizedBox(height: 16),
+        SnoozeChallengeSummaryCard(entries: _history),
         const SizedBox(height: 16),
         WakeUpHistoryPanel(
           entries: _history,
