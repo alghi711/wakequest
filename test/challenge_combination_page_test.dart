@@ -164,4 +164,57 @@ void main() {
     expect(find.text('#1 Memory · Mudah'), findsOneWidget);
     expect(find.text('#2 Math · Sedang'), findsOneWidget);
   });
+
+  testWidgets(
+      'Toggles required/optional flag per challenge and persists it on save',
+      (tester) async {
+    List<AlarmChallengeConfig>? saved;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                onPressed: () async {
+                  saved = await Navigator.of(context)
+                      .push<List<AlarmChallengeConfig>>(
+                    MaterialPageRoute(
+                      builder: (_) => const ChallengeCombinationPage(),
+                    ),
+                  );
+                },
+                child: const Text('Buka'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+
+    // Initially both steps are required (2 wajib)
+    expect(find.textContaining('(2 wajib)'), findsOneWidget);
+    expect(find.byKey(const Key('combo-required-switch-1')), findsOneWidget);
+
+    // Toggle step 1 (Memory) to optional
+    await tester.ensureVisible(
+      find.byKey(const Key('combo-required-switch-1')),
+    );
+    await tester.tap(find.byKey(const Key('combo-required-switch-1')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Opsional'), findsOneWidget);
+    expect(find.textContaining('(1 wajib)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('combo-save-button')));
+    await tester.pumpAndSettle();
+
+    expect(saved, isNotNull);
+    expect(saved![0].isRequired, isTrue);
+    expect(saved![1].isRequired, isFalse);
+  });
 }

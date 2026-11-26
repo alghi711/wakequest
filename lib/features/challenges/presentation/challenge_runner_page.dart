@@ -338,6 +338,27 @@ class _ChallengeRunnerPageState extends State<ChallengeRunnerPage> {
                             // Modular challenge body per challenge type
                             _buildChallengeBody(session, active),
 
+                            if (!active.isRequired) ...[
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton.icon(
+                                  key: const Key(
+                                    'challenge-skip-optional-button',
+                                  ),
+                                  onPressed: _completeCurrentStep,
+                                  icon: const Icon(
+                                    Icons.skip_next_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text(
+                                    'Lewati Tahap Opsional',
+                                    style: TextStyle(fontSize: 12.5),
+                                  ),
+                                ),
+                              ),
+                            ],
+
                             if (statusMessage != null) ...[
                               const SizedBox(height: 12),
                               ChallengeFeedbackBar(

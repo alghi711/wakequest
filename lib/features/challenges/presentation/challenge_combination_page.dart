@@ -142,6 +142,12 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
     setState(() => _draft = _draft.copyWith(steps: next));
   }
 
+  void _toggleRequired(int index, bool isRequired) {
+    final next = List<AlarmChallengeConfig>.from(_draft.steps);
+    next[index] = next[index].copyWith(isRequired: isRequired);
+    setState(() => _draft = _draft.copyWith(steps: next));
+  }
+
   Future<void> _previewCombination() async {
     if (_draft.steps.isEmpty) return;
     await Navigator.of(context).push<ChallengeRunResult>(
@@ -214,7 +220,7 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
                                   ),
                                 ),
                                 Text(
-                                  '${_draft.stepCount}/${_draft.maxSteps} tahap · ${_draft.formattedEstimatedDuration} · ${_draft.intensityLabel}',
+                                  '${_draft.stepCount}/${_draft.maxSteps} tahap (${_draft.requiredCount} wajib) · ${_draft.formattedEstimatedDuration} · ${_draft.intensityLabel}',
                                   key: const Key('combo-summary-metrics'),
                                   style: const TextStyle(
                                     fontSize: 12,
@@ -385,6 +391,7 @@ class _ChallengeCombinationPageState extends State<ChallengeCombinationPage> {
                               : null,
                           onRemove: () => _removeAt(i),
                           onDifficultyChanged: (d) => _updateDifficulty(i, d),
+                          onRequiredChanged: (val) => _toggleRequired(i, val),
                         ),
                       );
                     },
@@ -452,6 +459,7 @@ class _ComboStepCard extends StatelessWidget {
     required this.onMoveDown,
     required this.onRemove,
     required this.onDifficultyChanged,
+    required this.onRequiredChanged,
   });
 
   final int index;
@@ -461,6 +469,7 @@ class _ComboStepCard extends StatelessWidget {
   final VoidCallback? onMoveDown;
   final VoidCallback onRemove;
   final ValueChanged<ChallengeDifficulty> onDifficultyChanged;
+  final ValueChanged<bool> onRequiredChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -552,6 +561,46 @@ class _ComboStepCard extends StatelessWidget {
               onChanged: onDifficultyChanged,
             ),
           ],
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: step.isRequired
+                  ? WakeQuestColors.popLime.withValues(alpha: 0.28)
+                  : WakeQuestColors.surfaceTint,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: WakeQuestColors.ink, width: 1.5),
+            ),
+            child: Row(
+              children: [
+                BrutalTag(
+                  key: Key('combo-required-badge-$index'),
+                  label: step.isRequired ? 'Wajib' : 'Opsional',
+                  color: step.isRequired
+                      ? WakeQuestColors.popLime
+                      : WakeQuestColors.card,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    step.isRequired
+                        ? 'Harus selesai untuk matikan alarm'
+                        : 'Bisa dilewati saat alarm berbunyi',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: WakeQuestColors.inkMuted,
+                    ),
+                  ),
+                ),
+                Switch(
+                  key: Key('combo-required-switch-$index'),
+                  value: step.isRequired,
+                  onChanged: onRequiredChanged,
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
