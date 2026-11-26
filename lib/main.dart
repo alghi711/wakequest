@@ -77,7 +77,7 @@ class WakeQuestApp extends StatelessWidget {
   }
 }
 
-class _WakeQuestHome extends StatelessWidget {
+class _WakeQuestHome extends StatefulWidget {
   const _WakeQuestHome({
     required this.alarmRepository,
     this.permissionRepository,
@@ -86,12 +86,40 @@ class _WakeQuestHome extends StatelessWidget {
   final AlarmRepository alarmRepository;
   final PermissionRepository? permissionRepository;
 
+  @override
+  State<_WakeQuestHome> createState() => _WakeQuestHomeState();
+}
+
+class _WakeQuestHomeState extends State<_WakeQuestHome>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final repo = widget.permissionRepository;
+      if (repo is NativePermissionRepository) {
+        repo.refresh();
+      }
+    }
+  }
+
   Future<void> _openAlarmForm(BuildContext context, {Alarm? existing}) async {
     final result = await Navigator.of(context).push<AlarmFormResult>(
       MaterialPageRoute(
         builder: (_) => AlarmFormPage(
           initialAlarm: existing,
-          existingAlarms: alarmRepository.alarms,
+          existingAlarms: widget.alarmRepository.alarms,
         ),
       ),
     );
@@ -100,7 +128,7 @@ class _WakeQuestHome extends StatelessWidget {
 
     if (result.action == AlarmFormAction.deleted) {
       final deleted = result.alarm;
-      alarmRepository.deleteAlarm(deleted.id);
+      widget.alarmRepository.deleteAlarm(deleted.id);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -111,7 +139,7 @@ class _WakeQuestHome extends StatelessWidget {
             behavior: SnackBarBehavior.floating,
             action: SnackBarAction(
               label: 'Urungkan',
-              onPressed: () => alarmRepository.restoreAlarm(deleted),
+              onPressed: () => widget.alarmRepository.restoreAlarm(deleted),
             ),
           ),
         );
@@ -120,7 +148,7 @@ class _WakeQuestHome extends StatelessWidget {
 
     final savedAlarm = result.alarm;
     if (existing == null) {
-      final created = alarmRepository.addAlarm(savedAlarm);
+      final created = widget.alarmRepository.addAlarm(savedAlarm);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -130,7 +158,7 @@ class _WakeQuestHome extends StatelessWidget {
         ),
       );
     } else {
-      alarmRepository.updateAlarm(savedAlarm);
+      widget.alarmRepository.updateAlarm(savedAlarm);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -145,7 +173,7 @@ class _WakeQuestHome extends StatelessWidget {
   Future<void> _openQuickAlarm(BuildContext context) async {
     await Navigator.of(context).push<Alarm>(
       MaterialPageRoute(
-        builder: (_) => QuickAlarmPage(repository: alarmRepository),
+        builder: (_) => QuickAlarmPage(repository: widget.alarmRepository),
       ),
     );
   }
@@ -153,8 +181,8 @@ class _WakeQuestHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlarmListPage(
-      repository: alarmRepository,
-      permissionRepository: permissionRepository,
+      repository: widget.alarmRepository,
+      permissionRepository: widget.permissionRepository,
       onCreateAlarm: () => _openAlarmForm(context),
       onCreateQuickAlarm: () => _openQuickAlarm(context),
       onEditAlarm: (alarm) => _openAlarmForm(context, existing: alarm),

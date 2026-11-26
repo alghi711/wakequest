@@ -4,6 +4,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
 
+class PermissionAdvisory {
+  const PermissionAdvisory({
+    required this.type,
+    required this.message,
+  });
+
+  final AppPermissionType type;
+  final String message;
+}
+
 class AlarmPermissionSnapshot {
   const AlarmPermissionSnapshot({
     required this.exactAlarm,
@@ -22,6 +32,38 @@ class AlarmPermissionSnapshot {
   String get exactAlarmSummary => exactAlarm
       ? 'Izin Exact Alarm aktif — alarm dijadwalkan tepat waktu dengan setExactAndAllowWhileIdle.'
       : 'Izin Exact Alarm belum aktif — WakeQuest memakai fallback perkiraan waktu Android dan tidak mengklaim ketepatan detik.';
+
+  List<PermissionAdvisory> evaluateBeforeScheduling() {
+    final advisories = <PermissionAdvisory>[];
+    if (!exactAlarm) {
+      advisories.add(
+        const PermissionAdvisory(
+          type: AppPermissionType.exactAlarm,
+          message:
+              'Izin Exact Alarm belum aktif; jadwal memakai fallback sistem Android dan dapat sedikit bergeser.',
+        ),
+      );
+    }
+    if (!notifications) {
+      advisories.add(
+        const PermissionAdvisory(
+          type: AppPermissionType.notifications,
+          message:
+              'Izin Notifikasi belum aktif; kontrol alarm dan Emergency Stop tidak dapat muncul di panel notifikasi.',
+        ),
+      );
+    }
+    if (!fullScreenIntent) {
+      advisories.add(
+        const PermissionAdvisory(
+          type: AppPermissionType.fullScreenIntent,
+          message:
+              'Izin Layar Penuh belum aktif; saat layar terkunci alarm hanya muncul sebagai notifikasi biasa.',
+        ),
+      );
+    }
+    return List<PermissionAdvisory>.unmodifiable(advisories);
+  }
 }
 
 class ExactAlarmPermissionService {
@@ -79,6 +121,20 @@ class ExactAlarmPermissionService {
   Future<bool> openExactAlarmSettings() =>
       openPermissionSettings(AppPermissionType.exactAlarm);
 
+  Future<bool> requestNotificationPermission() async {
+    if (kIsWeb) return true;
+    try {
+      final granted = await _channel.invokeMethod<bool>(
+        'requestNotificationPermission',
+      );
+      return granted ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   Future<bool> openPermissionSettings(AppPermissionType type) async {
     if (kIsWeb) return false;
     try {
@@ -130,9 +186,19 @@ class NativePermissionRepository extends PermissionRepository {
 
   @override
   void setPermission(AppPermissionType type, bool granted) {
-    if (granted) {
-      unawaited(service.openPermissionSettings(type).then((_) => refresh()));
+    if (!granted) return;
+    if (type == AppPermissionType.notifications) {
+      unawaited(
+        service.requestNotificationPermission().then((ok) async {
+          if (!ok) {
+            await service.openPermissionSettings(type);
+          }
+          await refresh();
+        }),
+      );
+      return;
     }
+    unawaited(service.openPermissionSettings(type).then((_) => refresh()));
   }
 
   @override

@@ -1,6 +1,10 @@
 package com.wakequest.wakequest
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.ActivityCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -9,7 +13,10 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val ALARM_CHANNEL = "com.wakequest.wakequest/alarm_scheduler"
         private const val PERMISSION_CHANNEL = "com.wakequest.wakequest/permissions"
+        private const val REQ_POST_NOTIFICATIONS = 9021
     }
+
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -99,8 +106,39 @@ class MainActivity : FlutterActivity() {
                         result.success(PermissionChecker.openPermissionSettings(applicationContext, type))
                     }
 
+                    "requestNotificationPermission" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            if (PermissionChecker.areNotificationsGranted(applicationContext)) {
+                                result.success(true)
+                            } else {
+                                pendingNotificationPermissionResult = result
+                                ActivityCompat.requestPermissions(
+                                    this,
+                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                    REQ_POST_NOTIFICATIONS
+                                )
+                            }
+                        } else {
+                            result.success(PermissionChecker.areNotificationsGranted(applicationContext))
+                        }
+                    }
+
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_POST_NOTIFICATIONS) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingNotificationPermissionResult?.success(granted)
+            pendingNotificationPermissionResult = null
+        }
     }
 }

@@ -31,6 +31,10 @@ void main() {
           mockStates[type] = true;
           return true;
         }
+        if (call.method == 'requestNotificationPermission') {
+          mockStates['notifications'] = true;
+          return true;
+        }
         return null;
       });
     });
@@ -75,6 +79,27 @@ void main() {
 
       expect(repo.allCriticalGranted, isTrue);
       expect(repo.allGranted, isTrue);
+    });
+
+    test('evaluates scheduling advisories and requests runtime notification permission',
+        () async {
+      mockStates['notifications'] = false;
+      const service = ExactAlarmPermissionService();
+
+      final before = await service.checkPermissions();
+      final advisories = before.evaluateBeforeScheduling();
+      expect(
+        advisories.map((a) => a.type).toSet(),
+        {
+          AppPermissionType.exactAlarm,
+          AppPermissionType.notifications,
+          AppPermissionType.fullScreenIntent,
+        },
+      );
+
+      final granted = await service.requestNotificationPermission();
+      expect(granted, isTrue);
+      expect(calls.last.method, 'requestNotificationPermission');
     });
   });
 }
