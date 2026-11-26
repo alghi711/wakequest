@@ -227,4 +227,43 @@ void main() {
     expect(find.text('Daftar Alarm'), findsOneWidget);
     expect(repo.alarms, isEmpty);
   });
+
+  testWidgets('Toggles status and deletes alarm from Edit mode with undo',
+      (WidgetTester tester) async {
+    final repo = MockAlarmRepository();
+    await tester.pumpWidget(
+      WakeQuestApp(
+        alarmRepository: repo,
+        permissionRepository: _grantedPermissions(),
+      ),
+    );
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('alarm-card-1')));
+    await tester.pumpAndSettle();
+
+    // Toggle top active switch off and verify text updates
+    await tester.tap(find.byKey(const Key('edit-alarm-top-switch')));
+    await tester.pumpAndSettle();
+    expect(find.text('Alarm Nonaktif'), findsOneWidget);
+
+    // Delete alarm from form
+    final deleteBtn = find.byKey(const Key('alarm-form-delete-button'));
+    await tester.ensureVisible(deleteBtn);
+    await tester.tap(deleteBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hapus alarm ini?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('form-delete-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(repo.getById(1), isNull);
+    expect(find.text('Daftar Alarm'), findsOneWidget);
+
+    // Undo restores alarm
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+    expect(repo.getById(1), isNotNull);
+  });
 }

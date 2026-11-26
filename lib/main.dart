@@ -49,7 +49,7 @@ class _WakeQuestHome extends StatelessWidget {
   final PermissionRepository? permissionRepository;
 
   Future<void> _openAlarmForm(BuildContext context, {Alarm? existing}) async {
-    final result = await Navigator.of(context).push<Alarm>(
+    final result = await Navigator.of(context).push<AlarmFormResult>(
       MaterialPageRoute(
         builder: (_) => AlarmFormPage(
           initialAlarm: existing,
@@ -60,8 +60,29 @@ class _WakeQuestHome extends StatelessWidget {
 
     if (result == null || !context.mounted) return;
 
+    if (result.action == AlarmFormAction.deleted) {
+      final deleted = result.alarm;
+      alarmRepository.deleteAlarm(deleted.id);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Alarm "${deleted.displayLabel}" (${deleted.formattedTime}) dihapus',
+            ),
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(
+              label: 'Urungkan',
+              onPressed: () => alarmRepository.restoreAlarm(deleted),
+            ),
+          ),
+        );
+      return;
+    }
+
+    final savedAlarm = result.alarm;
     if (existing == null) {
-      final created = alarmRepository.addAlarm(result);
+      final created = alarmRepository.addAlarm(savedAlarm);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -71,11 +92,11 @@ class _WakeQuestHome extends StatelessWidget {
         ),
       );
     } else {
-      alarmRepository.updateAlarm(result);
+      alarmRepository.updateAlarm(savedAlarm);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Alarm "${result.displayLabel}" (${result.formattedTime}) diperbarui',
+            'Alarm "${savedAlarm.displayLabel}" (${savedAlarm.formattedTime}) diperbarui',
           ),
           behavior: SnackBarBehavior.floating,
         ),

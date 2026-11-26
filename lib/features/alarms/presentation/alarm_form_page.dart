@@ -8,6 +8,16 @@ import 'package:wakequest/features/alarms/presentation/widgets/label_and_repeat_
 import 'package:wakequest/features/alarms/presentation/widgets/sound_and_vibration_section.dart';
 import 'package:wakequest/features/alarms/presentation/widgets/time_and_days_picker.dart';
 
+enum AlarmFormAction { saved, deleted }
+
+class AlarmFormResult {
+  const AlarmFormResult.saved(this.alarm) : action = AlarmFormAction.saved;
+  const AlarmFormResult.deleted(this.alarm) : action = AlarmFormAction.deleted;
+
+  final AlarmFormAction action;
+  final Alarm alarm;
+}
+
 class AlarmFormPage extends StatefulWidget {
   const AlarmFormPage({
     super.key,
@@ -303,7 +313,56 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
         );
       return;
     }
-    Navigator.of(context).pop(_buildDraftAlarm());
+    Navigator.of(context).pop(AlarmFormResult.saved(_buildDraftAlarm()));
+  }
+
+  Future<void> _confirmDeleteAlarm() async {
+    final existing = widget.initialAlarm;
+    if (existing == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: WakeQuestColors.surfaceDark,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: WakeQuestColors.borderDark),
+        ),
+        title: const Row(
+          children: [
+            Icon(
+              Icons.delete_outline_rounded,
+              color: WakeQuestColors.emergencyRed,
+            ),
+            SizedBox(width: 10),
+            Text('Hapus alarm ini?'),
+          ],
+        ),
+        content: Text(
+          'Alarm "${existing.displayLabel}" (${existing.formattedTime}) akan dihapus dari daftar alarm.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('form-delete-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            key: const Key('form-delete-confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: WakeQuestColors.emergencyRed,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      Navigator.of(context).pop(AlarmFormResult.deleted(existing));
+    }
   }
 
   @override
@@ -354,6 +413,66 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+              if (widget.isEditing) ...[
+                Container(
+                  key: const Key('edit-alarm-status-bar'),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: WakeQuestColors.surfaceDark,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: _enabled
+                          ? WakeQuestColors.accent.withValues(alpha: 0.4)
+                          : WakeQuestColors.borderDark,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _enabled
+                            ? Icons.notifications_active_rounded
+                            : Icons.notifications_off_rounded,
+                        size: 20,
+                        color: _enabled
+                            ? WakeQuestColors.accentSoft
+                            : WakeQuestColors.textSecondaryDark,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _enabled ? 'Alarm Aktif' : 'Alarm Nonaktif',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: WakeQuestColors.textPrimaryDark,
+                              ),
+                            ),
+                            Text(
+                              _enabled
+                                  ? 'Terjadwal ${draft.countdownText().toLowerCase()}'
+                                  : 'Aktifkan sakelar agar alarm berbunyi',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: WakeQuestColors.textSecondaryDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        key: const Key('edit-alarm-top-switch'),
+                        value: _enabled,
+                        onChanged: (val) => setState(() => _enabled = val),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               // Section 1: Time Header Card
               _FormSectionCard(
                 title: 'Waktu Alarm',
@@ -496,6 +615,29 @@ class _AlarmFormPageState extends State<AlarmFormPage> {
                 draft: draft,
                 nearbyAlarms: _findNearbyAlarms(draft),
               ),
+              if (widget.isEditing) ...[
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  key: const Key('alarm-form-delete-button'),
+                  onPressed: _confirmDeleteAlarm,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: WakeQuestColors.emergencyRed,
+                    side: BorderSide(
+                      color:
+                          WakeQuestColors.emergencyRed.withValues(alpha: 0.45),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                  label: const Text(
+                    'Hapus Alarm Ini',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
               ],
             ),
           ),
