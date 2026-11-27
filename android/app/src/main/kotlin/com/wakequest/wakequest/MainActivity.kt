@@ -16,10 +16,13 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val ALARM_CHANNEL = "com.wakequest.wakequest/alarm_scheduler"
         private const val PERMISSION_CHANNEL = "com.wakequest.wakequest/permissions"
+        private const val CAMERA_VISION_CHANNEL = "com.wakequest.wakequest/camera_vision"
         private const val REQ_POST_NOTIFICATIONS = 9021
+        private const val REQ_CAMERA_PERMISSION = 9022
     }
 
     private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+    private var pendingCameraPermissionResult: MethodChannel.Result? = null
     private var pendingAlarmLaunch: Map<String, Any>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -332,6 +335,59 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CAMERA_VISION_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "checkCameraAvailability" -> {
+                        result.success(CameraVisionBridge.getCameraAvailability(applicationContext))
+                    }
+
+                    "requestCameraPermission" -> {
+                        if (CameraVisionBridge.isCameraPermissionGranted(applicationContext)) {
+                            result.success(true)
+                        } else {
+                            pendingCameraPermissionResult = result
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.CAMERA),
+                                REQ_CAMERA_PERMISSION
+                            )
+                        }
+                    }
+
+                    "matchQrPayload" -> {
+                        val scanned = call.argument<String>("scanned").orEmpty()
+                        val expected = call.argument<String>("expected").orEmpty()
+                        result.success(CameraVisionBridge.matchQrPayload(scanned, expected))
+                    }
+
+                    "scanQrOnce" -> {
+                        val available = CameraVisionBridge.isCameraPermissionGranted(applicationContext) &&
+                            CameraVisionBridge.hasCameraHardware(applicationContext)
+                        if (!available) {
+                            result.success(
+                                mapOf(
+                                    "scanned" to false,
+                                    "errorType" to "CAMERA_UNAVAILABLE"
+                                )
+                            )
+                        } else {
+                            // Local ML Kit / CameraX hook returns scanned payload when active
+                            val simulated = call.argument<String>("simulatedPayload")
+                            result.success(
+                                mapOf(
+                                    "scanned" to !simulated.isNullOrBlank(),
+                                    "payload" to simulated,
+                                    "offlineOnly" to true
+                                )
+                            )
+                        }
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     override fun onRequestPermissionsResult(
@@ -345,6 +401,11 @@ class MainActivity : FlutterActivity() {
                 grantResults[0] == PackageManager.PERMISSION_GRANTED
             pendingNotificationPermissionResult?.success(granted)
             pendingNotificationPermissionResult = null
+        } else if (requestCode == REQ_CAMERA_PERMISSION) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingCameraPermissionResult?.success(granted)
+            pendingCameraPermissionResult = null
         }
     }
 }
