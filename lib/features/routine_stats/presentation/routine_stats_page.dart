@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
+import 'package:wakequest/core/services/routine_stats_data_bridge.dart';
 import 'package:wakequest/features/routine_stats/models/routine_stats_models.dart';
 import 'package:wakequest/features/routine_stats/presentation/widgets/routine_checklist_widget.dart';
 import 'package:wakequest/features/routine_stats/presentation/widgets/routine_item_form_sheet.dart';
@@ -15,12 +18,14 @@ class RoutineStatsPage extends StatefulWidget {
     this.initialTab = RoutineStatsTab.routine,
     this.initialItems,
     this.initialHistory,
+    this.repositoryPort,
     this.onOpenRoutineEditor,
   });
 
   final RoutineStatsTab initialTab;
   final List<RoutineChecklistItem>? initialItems;
   final List<WakeUpHistoryEntry>? initialHistory;
+  final RoutineStatsRepositoryPort? repositoryPort;
   final VoidCallback? onOpenRoutineEditor;
 
   @override
@@ -38,39 +43,83 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
     super.initState();
     _activeTab = widget.initialTab;
     _items = List<RoutineChecklistItem>.from(
-      widget.initialItems ?? RoutineChecklistItem.mockDefaults(),
+      widget.initialItems ??
+          (widget.repositoryPort != null
+              ? const <RoutineChecklistItem>[]
+              : RoutineChecklistItem.mockDefaults()),
     );
     _history = List<WakeUpHistoryEntry>.from(
-      widget.initialHistory ?? WakeUpHistoryEntry.mockSevenDays(),
+      widget.initialHistory ??
+          (widget.repositoryPort != null
+              ? const <WakeUpHistoryEntry>[]
+              : WakeUpHistoryEntry.mockSevenDays()),
     );
+    if (widget.repositoryPort != null) {
+      unawaited(_hydrateFromLocalRepository());
+    }
+  }
+
+  Future<void> _hydrateFromLocalRepository() async {
+    final port = widget.repositoryPort;
+    if (port == null) return;
+    final loadedItems = await port.loadTodayChecklist();
+    final loadedHistory = await port.loadWakeUpHistory(days: _rangeFilter.days);
+    if (!mounted) return;
+    setState(() {
+      _items = List<RoutineChecklistItem>.from(loadedItems);
+      _history = List<WakeUpHistoryEntry>.from(loadedHistory);
+    });
+  }
+
+  Future<void> _switchRangeFilter(StatsRangeFilter filter) async {
+    setState(() => _rangeFilter = filter);
+    final port = widget.repositoryPort;
+    if (port != null) {
+      final loaded = await port.loadWakeUpHistory(days: filter.days);
+      if (mounted) {
+        setState(() => _history = List<WakeUpHistoryEntry>.from(loaded));
+      }
+    }
   }
 
   void _toggleItem(int id) {
+    var nextCompleted = false;
     setState(() {
       _items = _items.map((item) {
         if (item.id == id) {
+          nextCompleted = !item.isCompleted;
           return item.copyWith(
-            isCompleted: !item.isCompleted,
+            isCompleted: nextCompleted,
             isSkipped: false,
           );
         }
         return item;
       }).toList();
     });
+    final port = widget.repositoryPort;
+    if (port != null) {
+      unawaited(port.setItemCompleted(itemId: id, completed: nextCompleted));
+    }
   }
 
   void _toggleSkip(int id) {
+    var nextSkipped = false;
     setState(() {
       _items = _items.map((item) {
         if (item.id == id) {
+          nextSkipped = !item.isSkipped;
           return item.copyWith(
-            isSkipped: !item.isSkipped,
+            isSkipped: nextSkipped,
             isCompleted: false,
           );
         }
         return item;
       }).toList();
     });
+    final port = widget.repositoryPort;
+    if (port != null) {
+      unawaited(port.setItemSkipped(itemId: id, skipped: nextSkipped));
+    }
   }
 
   void _resetAllChecklist() {
@@ -79,6 +128,10 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
           .map((item) => item.copyWith(isCompleted: false, isSkipped: false))
           .toList();
     });
+    final port = widget.repositoryPort;
+    if (port != null) {
+      unawaited(port.resetChecklistForDate());
+    }
   }
 
   @override
@@ -191,7 +244,15 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
     if (result != null &&
         result.action == RoutineFormAction.saved &&
         mounted) {
-      setState(() => _items.add(result.item));
+      final port = widget.repositoryPort;
+      if (port != null) {
+        final persisted = await port.addRoutineItem(result.item);
+        if (mounted) {
+          setState(() => _items.add(persisted));
+        }
+      } else {
+        setState(() => _items.add(result.item));
+      }
     }
   }
 
@@ -232,7 +293,7 @@ class _RoutineStatsPageState extends State<RoutineStatsPage> {
                     key: ValueKey('stats-filter-${filter.days}'),
                     selected: _rangeFilter == filter,
                     label: Text(filter.label),
-                    onSelected: (_) => setState(() => _rangeFilter = filter),
+                    onSelected: (_) => unawaited(_switchRangeFilter(filter)),
                   ),
               ],
             ),

@@ -14,6 +14,7 @@ import 'package:wakequest/core/services/exact_alarm_permission_service.dart';
 import 'package:wakequest/core/services/native_alarm_scheduler.dart';
 import 'package:wakequest/core/services/quick_alarm_recovery_service.dart';
 import 'package:wakequest/core/services/quick_alarm_scheduler_service.dart';
+import 'package:wakequest/core/services/routine_stats_data_bridge.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_form_page.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_list_page.dart';
 import 'package:wakequest/features/alarms/presentation/quick_alarm_page.dart';
@@ -59,12 +60,14 @@ Future<void> main() async {
     repository: QuickAlarmRepository(alarmRepository: alarmRepository),
     scheduler: scheduler,
   );
+  final routineStatsBridge = SqliteRoutineStatsBridge(database: database);
 
   runApp(
     WakeQuestApp(
       alarmRepository: alarmRepository,
       permissionRepository: permissionRepository,
       quickAlarmService: quickAlarmService,
+      routineStatsPort: routineStatsBridge,
     ),
   );
 }
@@ -75,11 +78,13 @@ class WakeQuestApp extends StatelessWidget {
     required this.alarmRepository,
     this.permissionRepository,
     this.quickAlarmService,
+    this.routineStatsPort,
   });
 
   final AlarmRepository alarmRepository;
   final PermissionRepository? permissionRepository;
   final QuickAlarmSchedulerService? quickAlarmService;
+  final RoutineStatsRepositoryPort? routineStatsPort;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +96,7 @@ class WakeQuestApp extends StatelessWidget {
         alarmRepository: alarmRepository,
         permissionRepository: permissionRepository,
         quickAlarmService: quickAlarmService,
+        routineStatsPort: routineStatsPort,
       ),
     );
   }
@@ -101,11 +107,13 @@ class _WakeQuestHome extends StatefulWidget {
     required this.alarmRepository,
     this.permissionRepository,
     this.quickAlarmService,
+    this.routineStatsPort,
   });
 
   final AlarmRepository alarmRepository;
   final PermissionRepository? permissionRepository;
   final QuickAlarmSchedulerService? quickAlarmService;
+  final RoutineStatsRepositoryPort? routineStatsPort;
 
   @override
   State<_WakeQuestHome> createState() => _WakeQuestHomeState();
@@ -227,6 +235,14 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
           fullScreenIntentGranted: fullScreenGranted,
           onRequestFullScreenPermission: () => widget.permissionRepository
               ?.setPermission(AppPermissionType.fullScreenIntent, true),
+          onFlowCompleted: (summary) {
+            final port = widget.routineStatsPort;
+            if (port != null) {
+              unawaited(
+                port.recordAlarmCompletion(summary, alarmId: session.alarm.id),
+              );
+            }
+          },
           onStartMorningRoutine: () {
             Navigator.of(ringCtx).pushReplacement(
               MaterialPageRoute(
@@ -244,7 +260,9 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
   Future<void> _openRoutineStats(BuildContext context) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => const RoutineStatsPage(),
+        builder: (_) => RoutineStatsPage(
+          repositoryPort: widget.routineStatsPort,
+        ),
       ),
     );
   }
