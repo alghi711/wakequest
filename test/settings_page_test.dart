@@ -27,7 +27,13 @@ void main() {
 
     // Change default snooze minutes to 10
     final snooze10 = find.byKey(const ValueKey('settings-snooze-min-10'));
+    await tester.scrollUntilVisible(
+      snooze10,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(snooze10);
+    await tester.pumpAndSettle();
     await tester.tap(snooze10);
     await tester.pumpAndSettle();
     expect(latestSettings?.defaultSnoozeMinutes, 10);

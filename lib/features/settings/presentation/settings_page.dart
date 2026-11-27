@@ -3,7 +3,9 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/app_settings.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
+import 'package:wakequest/features/settings/presentation/initial_permission_guide_page.dart';
 import 'package:wakequest/features/settings/presentation/widgets/camera_audio_permission_card.dart';
+import 'package:wakequest/features/settings/presentation/widgets/critical_permission_denied_banner.dart';
 import 'package:wakequest/features/settings/presentation/widgets/permission_status_card.dart';
 
 /// Main WakeQuest Settings & Permissions hub styled in Neo-Brutalist Pop.
@@ -88,6 +90,20 @@ class _SettingsPageState extends State<SettingsPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
               children: [
+                CriticalPermissionDeniedBanner(
+                  repository: _permissions,
+                  onOpenGuide: () {
+                    Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => InitialPermissionGuidePage(
+                          permissionRepository: _permissions,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                if (!_permissions.allCriticalGranted)
+                  const SizedBox(height: 16),
                 _buildReadinessHero(grantedCount, totalPerms),
                 const SizedBox(height: 16),
                 _buildAlarmDefaultsSection(),
