@@ -7,6 +7,7 @@ import 'package:wakequest/features/settings/presentation/default_preferences_pag
 import 'package:wakequest/features/settings/presentation/initial_permission_guide_page.dart';
 import 'package:wakequest/features/settings/presentation/widgets/camera_audio_permission_card.dart';
 import 'package:wakequest/features/settings/presentation/widgets/critical_permission_denied_banner.dart';
+import 'package:wakequest/features/settings/presentation/widgets/permission_active_confirmation_card.dart';
 import 'package:wakequest/features/settings/presentation/widgets/permission_status_card.dart';
 import 'package:wakequest/features/settings/presentation/widgets/theme_picker_card.dart';
 
@@ -21,6 +22,8 @@ class SettingsPage extends StatefulWidget {
     this.onOpenReliabilityDiagnostics,
     this.onOpenBatteryGuide,
     this.onResetOnboarding,
+    this.onTestAlarmSimulation,
+    this.onRecheckPermissions,
   });
 
   final AppSettings? initialSettings;
@@ -29,6 +32,8 @@ class SettingsPage extends StatefulWidget {
   final VoidCallback? onOpenReliabilityDiagnostics;
   final VoidCallback? onOpenBatteryGuide;
   final VoidCallback? onResetOnboarding;
+  final VoidCallback? onTestAlarmSimulation;
+  final VoidCallback? onRecheckPermissions;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -117,6 +122,21 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 const SizedBox(height: 16),
                 _buildPermissionOverviewSection(),
+                const SizedBox(height: 16),
+                PermissionActiveConfirmationCard(
+                  repository: _permissions,
+                  onTestAlarmSimulation: widget.onTestAlarmSimulation,
+                  onRecheckStatus: widget.onRecheckPermissions,
+                  onOpenGuide: () {
+                    Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => InitialPermissionGuidePage(
+                          permissionRepository: _permissions,
+                        ),
+                      ),
+                    );
+                  },
+                ),
                 const SizedBox(height: 16),
                 CameraAudioPermissionCard(
                   cameraGranted: _cameraGranted,

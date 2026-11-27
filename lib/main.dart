@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/database/wakequest_database.dart';
 import 'package:wakequest/core/models/alarm.dart';
+import 'package:wakequest/core/models/app_settings.dart';
 import 'package:wakequest/core/repositories/alarm_repository.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
 import 'package:wakequest/core/repositories/quick_alarm_repository.dart';
@@ -23,6 +24,7 @@ import 'package:wakequest/features/ringing/presentation/alarm_ring_flow_page.dar
 import 'package:wakequest/features/ringing/presentation/widgets/alarm_completion_summary_sheet.dart';
 import 'package:wakequest/features/routine_stats/presentation/morning_routine_session_page.dart';
 import 'package:wakequest/features/routine_stats/presentation/routine_stats_page.dart';
+import 'package:wakequest/features/settings/presentation/settings_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,7 +74,7 @@ Future<void> main() async {
   );
 }
 
-class WakeQuestApp extends StatelessWidget {
+class WakeQuestApp extends StatefulWidget {
   const WakeQuestApp({
     super.key,
     required this.alarmRepository,
@@ -87,16 +89,31 @@ class WakeQuestApp extends StatelessWidget {
   final RoutineStatsRepositoryPort? routineStatsPort;
 
   @override
+  State<WakeQuestApp> createState() => _WakeQuestAppState();
+}
+
+class _WakeQuestAppState extends State<WakeQuestApp> {
+  AppSettings _settings = AppSettings.defaults();
+
+  void _handleSettingsChanged(AppSettings next) {
+    setState(() => _settings = next);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'WakeQuest — Smart Alarm',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: AppTheme.resolveThemeMode(_settings.themeMode),
       home: _WakeQuestHome(
-        alarmRepository: alarmRepository,
-        permissionRepository: permissionRepository,
-        quickAlarmService: quickAlarmService,
-        routineStatsPort: routineStatsPort,
+        alarmRepository: widget.alarmRepository,
+        permissionRepository: widget.permissionRepository,
+        quickAlarmService: widget.quickAlarmService,
+        routineStatsPort: widget.routineStatsPort,
+        settings: _settings,
+        onSettingsChanged: _handleSettingsChanged,
       ),
     );
   }
@@ -108,12 +125,16 @@ class _WakeQuestHome extends StatefulWidget {
     this.permissionRepository,
     this.quickAlarmService,
     this.routineStatsPort,
+    required this.settings,
+    required this.onSettingsChanged,
   });
 
   final AlarmRepository alarmRepository;
   final PermissionRepository? permissionRepository;
   final QuickAlarmSchedulerService? quickAlarmService;
   final RoutineStatsRepositoryPort? routineStatsPort;
+  final AppSettings settings;
+  final ValueChanged<AppSettings> onSettingsChanged;
 
   @override
   State<_WakeQuestHome> createState() => _WakeQuestHomeState();
@@ -267,6 +288,28 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
     );
   }
 
+  Future<void> _openSettings(BuildContext context) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (settingsCtx) => SettingsPage(
+          initialSettings: widget.settings,
+          permissionRepository: widget.permissionRepository,
+          onSettingsChanged: widget.onSettingsChanged,
+          onRecheckPermissions: () {
+            final repo = widget.permissionRepository;
+            if (repo is NativePermissionRepository) {
+              unawaited(repo.refresh());
+            }
+          },
+          onTestAlarmSimulation: () {
+            Navigator.of(settingsCtx).pop();
+            unawaited(_openRingPreview(context));
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlarmListPage(
@@ -277,6 +320,7 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
       onEditAlarm: (alarm) => _openAlarmForm(context, existing: alarm),
       onPreviewRing: () => _openRingPreview(context),
       onOpenRoutineStats: () => _openRoutineStats(context),
+      onOpenSettings: () => _openSettings(context),
     );
   }
 }
