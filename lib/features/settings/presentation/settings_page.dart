@@ -3,6 +3,7 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/app_settings.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
+import 'package:wakequest/features/settings/presentation/default_preferences_page.dart';
 import 'package:wakequest/features/settings/presentation/initial_permission_guide_page.dart';
 import 'package:wakequest/features/settings/presentation/widgets/camera_audio_permission_card.dart';
 import 'package:wakequest/features/settings/presentation/widgets/critical_permission_denied_banner.dart';
@@ -283,6 +284,27 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
             ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const ValueKey('settings-open-default-prefs-btn'),
+              onPressed: () async {
+                final updated = await Navigator.of(context).push<AppSettings>(
+                  MaterialPageRoute(
+                    builder: (_) => DefaultPreferencesPage(
+                      initialSettings: _settings,
+                    ),
+                  ),
+                );
+                if (updated != null && mounted) {
+                  _updateSettings(updated);
+                }
+              },
+              icon: const Icon(Icons.tune_rounded, size: 18),
+              label: const Text('Buka Layar Preferensi Bawaan'),
+            ),
           ),
         ],
       ),
