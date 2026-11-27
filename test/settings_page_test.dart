@@ -38,10 +38,11 @@ void main() {
     );
     await tester.scrollUntilVisible(
       grantAllBtn,
-      200,
+      250,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.ensureVisible(grantAllBtn);
+    await tester.pumpAndSettle();
     await tester.tap(grantAllBtn);
     await tester.pumpAndSettle();
 
