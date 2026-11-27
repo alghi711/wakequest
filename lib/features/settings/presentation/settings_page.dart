@@ -3,6 +3,7 @@ import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/app/widgets/brutal_widgets.dart';
 import 'package:wakequest/core/models/app_settings.dart';
 import 'package:wakequest/core/repositories/permission_repository.dart';
+import 'package:wakequest/features/settings/presentation/widgets/camera_audio_permission_card.dart';
 import 'package:wakequest/features/settings/presentation/widgets/permission_status_card.dart';
 
 /// Main WakeQuest Settings & Permissions hub styled in Neo-Brutalist Pop.
@@ -33,6 +34,8 @@ class _SettingsPageState extends State<SettingsPage> {
   late AppSettings _settings;
   late PermissionRepository _permissions;
   late bool _ownsPermissions;
+  bool _cameraGranted = true;
+  bool _audioStorageGranted = false;
 
   @override
   void initState() {
@@ -90,6 +93,16 @@ class _SettingsPageState extends State<SettingsPage> {
                 _buildAlarmDefaultsSection(),
                 const SizedBox(height: 16),
                 _buildPermissionOverviewSection(),
+                const SizedBox(height: 16),
+                CameraAudioPermissionCard(
+                  cameraGranted: _cameraGranted,
+                  audioStorageGranted: _audioStorageGranted,
+                  onRequestCamera: () =>
+                      setState(() => _cameraGranted = !_cameraGranted),
+                  onRequestAudioStorage: () => setState(
+                    () => _audioStorageGranted = !_audioStorageGranted,
+                  ),
+                ),
                 const SizedBox(height: 16),
                 _buildPrivacyOfflineSection(),
               ],
