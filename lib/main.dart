@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wakequest/app/theme/app_theme.dart';
 import 'package:wakequest/core/database/wakequest_database.dart';
 import 'package:wakequest/core/models/alarm.dart';
 import 'package:wakequest/core/models/app_settings.dart';
@@ -11,11 +10,15 @@ import 'package:wakequest/core/repositories/permission_repository.dart';
 import 'package:wakequest/core/repositories/quick_alarm_repository.dart';
 import 'package:wakequest/core/repositories/sqlite_alarm_repository.dart';
 import 'package:wakequest/core/services/alarm_reschedule_service.dart';
+import 'package:wakequest/core/services/android_permission_platform_service.dart';
 import 'package:wakequest/core/services/exact_alarm_permission_service.dart';
 import 'package:wakequest/core/services/native_alarm_scheduler.dart';
+import 'package:wakequest/core/services/permission_resume_monitor_service.dart';
+import 'package:wakequest/core/services/preferences_service.dart';
 import 'package:wakequest/core/services/quick_alarm_recovery_service.dart';
 import 'package:wakequest/core/services/quick_alarm_scheduler_service.dart';
 import 'package:wakequest/core/services/routine_stats_data_bridge.dart';
+import 'package:wakequest/core/services/theme_controller.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_form_page.dart';
 import 'package:wakequest/features/alarms/presentation/alarm_list_page.dart';
 import 'package:wakequest/features/alarms/presentation/quick_alarm_page.dart';
@@ -30,10 +33,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   if (kIsWeb) {
+    final webPrefs = PreferencesService();
+    await webPrefs.load();
+    final webTheme = ThemeController(preferencesService: webPrefs);
     runApp(
       WakeQuestApp(
         alarmRepository: MockAlarmRepository(),
         permissionRepository: MockPermissionRepository(),
+        preferencesService: webPrefs,
+        themeController: webTheme,
       ),
     );
     return;
@@ -41,6 +49,13 @@ Future<void> main() async {
 
   final database = WakeQuestDatabase();
   const scheduler = NativeAlarmScheduler();
+  final preferencesService = PreferencesService(database: database);
+  await preferencesService.load();
+  final themeController = ThemeController(
+    preferencesService: preferencesService,
+  );
+  await themeController.initialize();
+
   final alarmRepository = SqliteAlarmRepository(
     database: database,
     scheduler: scheduler,
@@ -58,6 +73,17 @@ Future<void> main() async {
   );
   await permissionRepository.refresh();
 
+  final permissionMonitor = PermissionResumeMonitorService(
+    platformService: const AndroidPermissionPlatformService(),
+    database: database,
+    preferencesService: preferencesService,
+    nativePermissionRepository: permissionRepository,
+    onExactAlarmNewlyGranted: () async {
+      await rescheduleService.rescheduleAllActive();
+    },
+  )..startObserving();
+  unawaited(permissionMonitor.checkNow());
+
   final quickAlarmService = QuickAlarmSchedulerService(
     repository: QuickAlarmRepository(alarmRepository: alarmRepository),
     scheduler: scheduler,
@@ -70,6 +96,9 @@ Future<void> main() async {
       permissionRepository: permissionRepository,
       quickAlarmService: quickAlarmService,
       routineStatsPort: routineStatsBridge,
+      preferencesService: preferencesService,
+      themeController: themeController,
+      permissionMonitor: permissionMonitor,
     ),
   );
 }
@@ -81,40 +110,76 @@ class WakeQuestApp extends StatefulWidget {
     this.permissionRepository,
     this.quickAlarmService,
     this.routineStatsPort,
+    this.preferencesService,
+    this.themeController,
+    this.permissionMonitor,
   });
 
   final AlarmRepository alarmRepository;
   final PermissionRepository? permissionRepository;
   final QuickAlarmSchedulerService? quickAlarmService;
   final RoutineStatsRepositoryPort? routineStatsPort;
+  final PreferencesService? preferencesService;
+  final ThemeController? themeController;
+  final PermissionResumeMonitorService? permissionMonitor;
 
   @override
   State<WakeQuestApp> createState() => _WakeQuestAppState();
 }
 
 class _WakeQuestAppState extends State<WakeQuestApp> {
-  AppSettings _settings = AppSettings.defaults();
+  late final PreferencesService _preferencesService;
+  late final ThemeController _themeController;
+  late final bool _ownsPreferences;
+  late final bool _ownsThemeController;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsPreferences = widget.preferencesService == null;
+    _preferencesService = widget.preferencesService ?? PreferencesService();
+    _ownsThemeController = widget.themeController == null;
+    _themeController = widget.themeController ??
+        ThemeController(preferencesService: _preferencesService);
+  }
+
+  @override
+  void dispose() {
+    if (_ownsThemeController) {
+      _themeController.dispose();
+    }
+    if (_ownsPreferences) {
+      _preferencesService.dispose();
+    }
+    super.dispose();
+  }
 
   void _handleSettingsChanged(AppSettings next) {
-    setState(() => _settings = next);
+    unawaited(_preferencesService.save(next));
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'WakeQuest — Smart Alarm',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: AppTheme.resolveThemeMode(_settings.themeMode),
-      home: _WakeQuestHome(
-        alarmRepository: widget.alarmRepository,
-        permissionRepository: widget.permissionRepository,
-        quickAlarmService: widget.quickAlarmService,
-        routineStatsPort: widget.routineStatsPort,
-        settings: _settings,
-        onSettingsChanged: _handleSettingsChanged,
-      ),
+    return ListenableBuilder(
+      listenable: Listenable.merge([_preferencesService, _themeController]),
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'WakeQuest — Smart Alarm',
+          debugShowCheckedModeBanner: false,
+          theme: _themeController.lightTheme,
+          darkTheme: _themeController.darkTheme,
+          themeMode: _themeController.themeMode,
+          home: _WakeQuestHome(
+            alarmRepository: widget.alarmRepository,
+            permissionRepository: widget.permissionRepository,
+            quickAlarmService: widget.quickAlarmService,
+            routineStatsPort: widget.routineStatsPort,
+            permissionMonitor: widget.permissionMonitor,
+            settings: _preferencesService.current,
+            onSettingsChanged: _handleSettingsChanged,
+          ),
+        );
+      },
     );
   }
 }
@@ -125,6 +190,7 @@ class _WakeQuestHome extends StatefulWidget {
     this.permissionRepository,
     this.quickAlarmService,
     this.routineStatsPort,
+    this.permissionMonitor,
     required this.settings,
     required this.onSettingsChanged,
   });
@@ -133,6 +199,7 @@ class _WakeQuestHome extends StatefulWidget {
   final PermissionRepository? permissionRepository;
   final QuickAlarmSchedulerService? quickAlarmService;
   final RoutineStatsRepositoryPort? routineStatsPort;
+  final PermissionResumeMonitorService? permissionMonitor;
   final AppSettings settings;
   final ValueChanged<AppSettings> onSettingsChanged;
 
@@ -296,6 +363,11 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
           permissionRepository: widget.permissionRepository,
           onSettingsChanged: widget.onSettingsChanged,
           onRecheckPermissions: () {
+            final monitor = widget.permissionMonitor;
+            if (monitor != null) {
+              unawaited(monitor.checkNow());
+              return;
+            }
             final repo = widget.permissionRepository;
             if (repo is NativePermissionRepository) {
               unawaited(repo.refresh());

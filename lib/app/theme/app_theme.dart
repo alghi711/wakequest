@@ -266,6 +266,8 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: WakeQuestColors.popYellow,
           foregroundColor: WakeQuestColors.ink,
+          disabledBackgroundColor: const Color(0xFF2B2B35),
+          disabledForegroundColor: const Color(0xFF9A9AA8),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -276,6 +278,112 @@ class AppTheme {
             letterSpacing: -0.2,
           ),
         ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: darkCard,
+          foregroundColor: Colors.white,
+          side: const BorderSide(color: darkBorder, width: 2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: WakeQuestColors.popYellow,
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: darkCard,
+        selectedColor: WakeQuestColors.popYellow,
+        side: const BorderSide(color: darkBorder, width: 1.8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        checkmarkColor: WakeQuestColors.ink,
+        labelStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          color: WakeQuestColors.ink,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return WakeQuestColors.card;
+          }
+          return darkBorder;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return WakeQuestColors.popGreen;
+          }
+          return const Color(0xFF2B2B35);
+        }),
+        trackOutlineColor: WidgetStateProperty.all(darkBorder),
+        trackOutlineWidth: WidgetStateProperty.all(2),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: WakeQuestColors.popYellow,
+        inactiveTrackColor: const Color(0xFF2B2B35),
+        thumbColor: darkBorder,
+        overlayColor: WakeQuestColors.popYellow.withValues(alpha: 0.25),
+        valueIndicatorColor: WakeQuestColors.popYellow,
+        valueIndicatorTextStyle: const TextStyle(
+          color: WakeQuestColors.ink,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: darkCard,
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+        actionTextColor: WakeQuestColors.popYellow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: darkBorder, width: 2),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: darkCard,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: darkBorder, width: 2.2),
+        ),
+        titleTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 18,
+          fontWeight: FontWeight.w900,
+        ),
+        contentTextStyle: const TextStyle(
+          color: Color(0xFFC6C6D2),
+          fontSize: 13.5,
+          height: 1.4,
+        ),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: WakeQuestColors.popYellow,
+        foregroundColor: WakeQuestColors.ink,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          side: BorderSide(color: darkBorder, width: 2.2),
+        ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: Color(0xFF323240),
+        thickness: 1.5,
       ),
     );
   }
