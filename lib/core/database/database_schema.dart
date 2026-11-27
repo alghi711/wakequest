@@ -15,6 +15,7 @@ class DbTables {
       'challenge_combination_presets';
   static const String registeredQrLibrary = 'registered_qr_library';
   static const String routineDailyLogs = 'routine_daily_logs';
+  static const String permissionGuideStates = 'permission_guide_states';
 
   static const List<String> all = [
     appSettings,
@@ -32,6 +33,7 @@ class DbTables {
     challengeCombinationPresets,
     registeredQrLibrary,
     routineDailyLogs,
+    permissionGuideStates,
   ];
 }
 

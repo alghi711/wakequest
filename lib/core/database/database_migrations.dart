@@ -4,7 +4,7 @@ import 'package:wakequest/core/database/database_schema.dart';
 typedef MigrationStep = Future<void> Function(Transaction txn);
 
 class DatabaseMigrations {
-  static const int currentVersion = 9;
+  static const int currentVersion = 10;
 
   static final Map<int, MigrationStep> _migrations = <int, MigrationStep>{
     1: _migrateToV1,
@@ -16,6 +16,7 @@ class DatabaseMigrations {
     7: _migrateToV7,
     8: _migrateToV8,
     9: _migrateToV9,
+    10: _migrateToV10,
   };
 
   static Future<void> onConfigure(Database db) async {
@@ -450,5 +451,77 @@ class DatabaseMigrations {
       'CREATE INDEX IF NOT EXISTS idx_alarm_logs_emergency_created '
       'ON ${DbTables.alarmLogs}(emergency_stopped, created_at DESC)',
     );
+  }
+
+  /// v10: Extends `app_settings` with permission guide progress & audit
+  /// timestamps, and introduces `permission_guide_states` to track granular
+  /// local status for each Android permission (notifications, exact alarm,
+  /// full-screen intent, battery optimization, camera, audio storage).
+  static Future<void> _migrateToV10(Transaction txn) async {
+    await txn.execute(
+      'ALTER TABLE ${DbTables.appSettings} ADD COLUMN permission_guide_completed INTEGER NOT NULL DEFAULT 0',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.appSettings} ADD COLUMN permission_guide_step INTEGER NOT NULL DEFAULT 0',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.appSettings} ADD COLUMN permission_guide_completed_at TEXT',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.appSettings} ADD COLUMN last_permission_audit_at TEXT',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.appSettings} ADD COLUMN camera_permission_acknowledged INTEGER NOT NULL DEFAULT 0',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.appSettings} ADD COLUMN audio_storage_permission_acknowledged INTEGER NOT NULL DEFAULT 0',
+    );
+
+    await txn.execute('''
+      CREATE TABLE IF NOT EXISTS ${DbTables.permissionGuideStates} (
+        permission_key TEXT PRIMARY KEY,
+        is_granted INTEGER NOT NULL DEFAULT 0,
+        is_critical INTEGER NOT NULL DEFAULT 0,
+        prompt_count INTEGER NOT NULL DEFAULT 0,
+        last_checked_at TEXT NOT NULL,
+        last_granted_at TEXT,
+        last_denied_at TEXT,
+        user_dismissed INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_permission_guide_states_critical_granted '
+      'ON ${DbTables.permissionGuideStates}(is_critical, is_granted)',
+    );
+
+    final nowIso = DateTime.now().toIso8601String();
+    const initialPermissions = <(String key, int isCritical)>[
+      ('NOTIFICATIONS', 1),
+      ('EXACT_ALARM', 1),
+      ('FULL_SCREEN_INTENT', 1),
+      ('BATTERY_OPTIMIZATION', 0),
+      ('CAMERA', 0),
+      ('AUDIO_STORAGE', 0),
+    ];
+
+    for (final perm in initialPermissions) {
+      await txn.insert(
+        DbTables.permissionGuideStates,
+        {
+          'permission_key': perm.$1,
+          'is_granted': 0,
+          'is_critical': perm.$2,
+          'prompt_count': 0,
+          'last_checked_at': nowIso,
+          'last_granted_at': null,
+          'last_denied_at': null,
+          'user_dismissed': 0,
+          'updated_at': nowIso,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
   }
 }
