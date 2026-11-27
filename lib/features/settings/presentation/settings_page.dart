@@ -8,6 +8,7 @@ import 'package:wakequest/features/settings/presentation/initial_permission_guid
 import 'package:wakequest/features/settings/presentation/widgets/camera_audio_permission_card.dart';
 import 'package:wakequest/features/settings/presentation/widgets/critical_permission_denied_banner.dart';
 import 'package:wakequest/features/settings/presentation/widgets/permission_status_card.dart';
+import 'package:wakequest/features/settings/presentation/widgets/theme_picker_card.dart';
 
 /// Main WakeQuest Settings & Permissions hub styled in Neo-Brutalist Pop.
 /// Works out-of-the-box with local/mock defaults and supports live repository wiring.
@@ -108,6 +109,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 _buildReadinessHero(grantedCount, totalPerms),
                 const SizedBox(height: 16),
                 _buildAlarmDefaultsSection(),
+                const SizedBox(height: 16),
+                ThemePickerCard(
+                  selectedMode: _settings.themeMode,
+                  onModeChanged: (mode) =>
+                      _updateSettings(_settings.copyWith(themeMode: mode)),
+                ),
                 const SizedBox(height: 16),
                 _buildPermissionOverviewSection(),
                 const SizedBox(height: 16),

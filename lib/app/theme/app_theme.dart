@@ -204,5 +204,79 @@ class AppTheme {
     );
   }
 
-  static ThemeData get darkTheme => lightTheme;
+  static ThemeMode resolveThemeMode(String rawMode) {
+    switch (rawMode.toUpperCase()) {
+      case 'DARK':
+        return ThemeMode.dark;
+      case 'SYSTEM':
+        return ThemeMode.system;
+      case 'LIGHT':
+      default:
+        return ThemeMode.light;
+    }
+  }
+
+  static ThemeData get darkTheme {
+    const darkCanvas = Color(0xFF141418);
+    const darkCard = Color(0xFF1F1F26);
+    const darkBorder = Color(0xFFF4F1EA);
+
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: WakeQuestColors.popYellow,
+      brightness: Brightness.dark,
+      primary: WakeQuestColors.popYellow,
+      onPrimary: WakeQuestColors.ink,
+      secondary: WakeQuestColors.popPurple,
+      onSecondary: WakeQuestColors.ink,
+      surface: darkCard,
+      onSurface: Colors.white,
+      error: WakeQuestColors.popPink,
+      onError: WakeQuestColors.ink,
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: darkCanvas,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: darkCanvas,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        iconTheme: IconThemeData(color: Colors.white),
+        titleTextStyle: TextStyle(
+          color: Colors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w900,
+          letterSpacing: -0.5,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: darkCard,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: darkBorder, width: 2),
+        ),
+        margin: EdgeInsets.zero,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: WakeQuestColors.popYellow,
+          foregroundColor: WakeQuestColors.ink,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: darkBorder, width: 2),
+          ),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.2,
+          ),
+        ),
+      ),
+    );
+  }
 }
