@@ -4,7 +4,7 @@ import 'package:wakequest/core/database/database_schema.dart';
 typedef MigrationStep = Future<void> Function(Transaction txn);
 
 class DatabaseMigrations {
-  static const int currentVersion = 6;
+  static const int currentVersion = 7;
 
   static final Map<int, MigrationStep> _migrations = <int, MigrationStep>{
     1: _migrateToV1,
@@ -13,6 +13,7 @@ class DatabaseMigrations {
     4: _migrateToV4,
     5: _migrateToV5,
     6: _migrateToV6,
+    7: _migrateToV7,
   };
 
   static Future<void> onConfigure(Database db) async {
@@ -263,5 +264,56 @@ class DatabaseMigrations {
         SELECT RAISE(ABORT, 'INVALID_ALARM_CHALLENGE_ORDER_OR_REQUIRED');
       END
     ''');
+  }
+
+  /// v7: Enhances `qr_targets` and `photo_targets` with metadata/fallback fields
+  /// and adds reusable `registered_qr_library` for offline QR target sharing.
+  static Future<void> _migrateToV7(Transaction txn) async {
+    await txn.execute(
+      "ALTER TABLE ${DbTables.qrTargets} ADD COLUMN location_hint TEXT NOT NULL DEFAULT ''",
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.qrTargets} ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.qrTargets} ADD COLUMN updated_at TEXT',
+    );
+
+    await txn.execute(
+      "ALTER TABLE ${DbTables.photoTargets} ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
+    );
+    await txn.execute(
+      "ALTER TABLE ${DbTables.photoTargets} ADD COLUMN fallback_challenge_code TEXT NOT NULL DEFAULT 'MATH'",
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.photoTargets} ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.photoTargets} ADD COLUMN updated_at TEXT',
+    );
+
+    await txn.execute('''
+      CREATE TABLE IF NOT EXISTS ${DbTables.registeredQrLibrary} (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        label TEXT NOT NULL,
+        qr_value TEXT NOT NULL UNIQUE,
+        location_hint TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_qr_targets_alarm_active '
+      'ON ${DbTables.qrTargets}(alarm_id, is_active)',
+    );
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_photo_targets_alarm_active '
+      'ON ${DbTables.photoTargets}(alarm_id, is_active)',
+    );
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_registered_qr_library_value '
+      'ON ${DbTables.registeredQrLibrary}(qr_value)',
+    );
   }
 }

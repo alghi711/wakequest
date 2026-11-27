@@ -13,6 +13,7 @@ class DbTables {
   static const String challengeCombinationRuns = 'challenge_combination_runs';
   static const String challengeCombinationPresets =
       'challenge_combination_presets';
+  static const String registeredQrLibrary = 'registered_qr_library';
 
   static const List<String> all = [
     appSettings,
@@ -28,6 +29,7 @@ class DbTables {
     challengeAttempts,
     challengeCombinationRuns,
     challengeCombinationPresets,
+    registeredQrLibrary,
   ];
 }
 
