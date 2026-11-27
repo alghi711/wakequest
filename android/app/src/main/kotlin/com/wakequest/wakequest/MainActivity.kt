@@ -19,10 +19,12 @@ class MainActivity : FlutterActivity() {
         private const val CAMERA_VISION_CHANNEL = "com.wakequest.wakequest/camera_vision"
         private const val REQ_POST_NOTIFICATIONS = 9021
         private const val REQ_CAMERA_PERMISSION = 9022
+        private const val REQ_AUDIO_STORAGE_PERMISSION = 9023
     }
 
     private var pendingNotificationPermissionResult: MethodChannel.Result? = null
     private var pendingCameraPermissionResult: MethodChannel.Result? = null
+    private var pendingAudioStoragePermissionResult: MethodChannel.Result? = null
     private var pendingAlarmLaunch: Map<String, Any>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -310,9 +312,19 @@ class MainActivity : FlutterActivity() {
                         result.success(PermissionChecker.checkAll(applicationContext))
                     }
 
+                    "checkDetailedPermissions" -> {
+                        result.success(PermissionChecker.checkDetailedStatus(applicationContext))
+                    }
+
                     "openPermissionSettings" -> {
                         val type = call.argument<String>("type").orEmpty()
                         result.success(PermissionChecker.openPermissionSettings(applicationContext, type))
+                    }
+
+                    "openAppDetailsSettings" -> {
+                        result.success(
+                            PermissionChecker.openPermissionSettings(applicationContext, "appDetails")
+                        )
                     }
 
                     "requestNotificationPermission" -> {
@@ -329,6 +341,32 @@ class MainActivity : FlutterActivity() {
                             }
                         } else {
                             result.success(PermissionChecker.areNotificationsGranted(applicationContext))
+                        }
+                    }
+
+                    "requestCameraPermission" -> {
+                        if (PermissionChecker.isCameraGranted(applicationContext)) {
+                            result.success(true)
+                        } else {
+                            pendingCameraPermissionResult = result
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.CAMERA),
+                                REQ_CAMERA_PERMISSION
+                            )
+                        }
+                    }
+
+                    "requestAudioStoragePermission" -> {
+                        if (PermissionChecker.isAudioStorageGranted(applicationContext)) {
+                            result.success(true)
+                        } else {
+                            pendingAudioStoragePermissionResult = result
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(PermissionChecker.audioStoragePermissionName()),
+                                REQ_AUDIO_STORAGE_PERMISSION
+                            )
                         }
                     }
 
@@ -414,6 +452,11 @@ class MainActivity : FlutterActivity() {
                 grantResults[0] == PackageManager.PERMISSION_GRANTED
             pendingCameraPermissionResult?.success(granted)
             pendingCameraPermissionResult = null
+        } else if (requestCode == REQ_AUDIO_STORAGE_PERMISSION) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingAudioStoragePermissionResult?.success(granted)
+            pendingAudioStoragePermissionResult = null
         }
     }
 }

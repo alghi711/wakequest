@@ -17,7 +17,25 @@ object PermissionChecker {
             "exactAlarm" to AlarmScheduler.canScheduleExactAlarms(context),
             "notifications" to areNotificationsGranted(context),
             "fullScreenIntent" to canUseFullScreenIntent(context),
-            "batteryOptimization" to isIgnoringBatteryOptimizations(context)
+            "batteryOptimization" to isIgnoringBatteryOptimizations(context),
+            "camera" to isCameraGranted(context),
+            "audioStorage" to isAudioStorageGranted(context)
+        )
+    }
+
+    fun checkDetailedStatus(context: Context): Map<String, Any> {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return mapOf(
+            "exactAlarm" to AlarmScheduler.canScheduleExactAlarms(context),
+            "notifications" to areNotificationsGranted(context),
+            "fullScreenIntent" to canUseFullScreenIntent(context),
+            "batteryOptimization" to isIgnoringBatteryOptimizations(context),
+            "camera" to isCameraGranted(context),
+            "audioStorage" to isAudioStorageGranted(context),
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "manufacturer" to (Build.MANUFACTURER ?: "unknown"),
+            "brand" to (Build.BRAND ?: "unknown"),
+            "isPowerSaveMode" to pm.isPowerSaveMode
         )
     }
 
@@ -48,6 +66,28 @@ object PermissionChecker {
         return pm.isIgnoringBatteryOptimizations(context.packageName)
     }
 
+    fun isCameraGranted(context: Context): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun audioStoragePermissionName(): String {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+    }
+
+    fun isAudioStorageGranted(context: Context): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            audioStoragePermissionName()
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     fun openPermissionSettings(context: Context, permissionType: String): Boolean {
         val packageUri = Uri.parse("package:${context.packageName}")
         val intent = when (permissionType) {
@@ -74,6 +114,9 @@ object PermissionChecker {
             }
             "batteryOptimization" -> {
                 Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            }
+            "camera", "audioStorage", "appDetails" -> {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
             }
             else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
         }.apply {
