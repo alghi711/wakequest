@@ -476,10 +476,16 @@ class SqliteAlarmRepository extends AlarmRepository {
         await _replaceQrTargets(txn, persistedId, alarm.qrTargets);
         await _replacePhotoTargets(txn, persistedId, alarm.photoTargets);
       });
+      final persisted = optimistic.copyWith(id: persistedId);
       final idx = _cache.indexWhere((a) => a.id == tempId);
       if (idx != -1) {
-        _cache[idx] = optimistic.copyWith(id: persistedId);
+        _cache[idx] = persisted;
         notifyListeners();
+      }
+      if (persisted.enabled) {
+        await scheduler.scheduleAlarm(persisted);
+      } else {
+        await scheduler.cancelAlarm(persistedId);
       }
     }));
 

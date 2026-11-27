@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.lang.ref.WeakReference
 
 class MainActivity : FlutterActivity() {
     companion object {
@@ -20,8 +21,23 @@ class MainActivity : FlutterActivity() {
         private const val REQ_POST_NOTIFICATIONS = 9021
         private const val REQ_CAMERA_PERMISSION = 9022
         private const val REQ_AUDIO_STORAGE_PERMISSION = 9023
+
+        @Volatile
+        private var activeInstance: WeakReference<MainActivity>? = null
+
+        fun notifyAlarmTriggeredFromService(
+            alarmId: Int,
+            label: String,
+            fullScreenGranted: Boolean
+        ) {
+            val activity = activeInstance?.get() ?: return
+            activity.runOnUiThread {
+                activity.dispatchAlarmTriggerToFlutter(alarmId, label, fullScreenGranted)
+            }
+        }
     }
 
+    private var alarmMethodChannel: MethodChannel? = null
     private var pendingNotificationPermissionResult: MethodChannel.Result? = null
     private var pendingCameraPermissionResult: MethodChannel.Result? = null
     private var pendingAudioStoragePermissionResult: MethodChannel.Result? = null
@@ -29,7 +45,15 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        activeInstance = WeakReference(this)
         handleAlarmLaunchIntent(intent)
+    }
+
+    override fun onDestroy() {
+        if (activeInstance?.get() === this) {
+            activeInstance = null
+        }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -38,35 +62,47 @@ class MainActivity : FlutterActivity() {
         handleAlarmLaunchIntent(intent)
     }
 
-    private fun handleAlarmLaunchIntent(launchIntent: Intent?) {
-        if (launchIntent?.action != AlarmForegroundService.ACTION_OPEN_ALARM_SCREEN) return
-        val alarmId = launchIntent.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1)
+    private fun dispatchAlarmTriggerToFlutter(
+        alarmId: Int,
+        label: String,
+        fullScreenGranted: Boolean
+    ) {
         if (alarmId <= 0) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         }
-        // Keep screen gently awake during alarm without ever using SYSTEM_ALERT_WINDOW
-        // or lockTaskMode, preserving full Android power/emergency dialer access.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        val payload = mapOf<String, Any>(
+            "alarmId" to alarmId,
+            "label" to label,
+            "fullScreenGranted" to fullScreenGranted
+        )
+        pendingAlarmLaunch = payload
+        alarmMethodChannel?.invokeMethod("onAlarmTriggered", payload)
+    }
+
+    private fun handleAlarmLaunchIntent(launchIntent: Intent?) {
+        if (launchIntent?.action != AlarmForegroundService.ACTION_OPEN_ALARM_SCREEN) return
+        val alarmId = launchIntent.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1)
+        if (alarmId <= 0) return
 
         val label = launchIntent.getStringExtra(AlarmScheduler.EXTRA_ALARM_LABEL).orEmpty()
         val fullScreenGranted = launchIntent.getBooleanExtra(
             AlarmForegroundService.EXTRA_FULL_SCREEN_GRANTED,
             true
         )
-        pendingAlarmLaunch = mapOf(
-            "alarmId" to alarmId,
-            "label" to label,
-            "fullScreenGranted" to fullScreenGranted
-        )
+        dispatchAlarmTriggerToFlutter(alarmId, label, fullScreenGranted)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ALARM_CHANNEL)
+        val alarmChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ALARM_CHANNEL)
+        alarmMethodChannel = alarmChannel
+        alarmChannel
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "scheduleAlarm" -> {

@@ -9,8 +9,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.Ringtone
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -176,6 +178,8 @@ class AlarmForegroundService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var vibrator: Vibrator? = null
     private var mediaPlayer: MediaPlayer? = null
+    private var fallbackRingtone: Ringtone? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
     private var gentleWakeEnabled: Boolean = true
     private var startVolumePercent: Int = 20
     private var maxSafeVolumePercent: Int = 80
@@ -261,6 +265,24 @@ class AlarmForegroundService : Service() {
         startAlarmAudioWithGentleWake(soundSource, soundUri)
         startVibration(vibrationPattern)
 
+        // Immediately notify active MainActivity (foreground / unlocked screen)
+        // and launch the alarm activity safely when permitted by Android.
+        MainActivity.notifyAlarmTriggeredFromService(alarmId, label, fullScreenAllowed)
+        if (fullScreenAllowed) {
+            runCatching {
+                val launchIntent = Intent(this, MainActivity::class.java).apply {
+                    action = ACTION_OPEN_ALARM_SCREEN
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
+                    putExtra(AlarmScheduler.EXTRA_ALARM_LABEL, label)
+                    putExtra(EXTRA_FULL_SCREEN_GRANTED, true)
+                }
+                startActivity(launchIntent)
+            }
+        }
+
         // Bounded safety watchdog ensures WakeLock/service never runs indefinitely
         mainHandler.removeCallbacks(watchdogStopRunnable)
         mainHandler.postDelayed(watchdogStopRunnable, WAKELOCK_TIMEOUT_MS)
@@ -311,6 +333,7 @@ class AlarmForegroundService : Service() {
                     description = "Notifikasi layar penuh saat alarm WakeQuest berbunyi"
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                     enableVibration(false)
+                    setSound(null, null)
                     setBypassDnd(true)
                 }
                 nm.createNotificationChannel(channel)
@@ -406,35 +429,105 @@ class AlarmForegroundService : Service() {
 
     private fun startAlarmAudioWithGentleWake(soundSource: String, soundUri: String) {
         stopAudioPlayer()
-        val uri: Uri? = if (soundSource == "CUSTOM" && soundUri.isNotBlank()) {
-            runCatching { Uri.parse(soundUri) }.getOrNull()
-        } else {
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        }
-        if (uri == null) return
+        requestAlarmAudioFocus()
 
-        try {
-            val player = MediaPlayer().apply {
-                setAudioAttributes(
+        val candidates = mutableListOf<Uri>()
+        if (soundSource == "CUSTOM" && soundUri.isNotBlank()) {
+            runCatching { Uri.parse(soundUri) }.getOrNull()?.let { candidates.add(it) }
+        }
+        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.let { candidates.add(it) }
+        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)?.let { candidates.add(it) }
+        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)?.let { candidates.add(it) }
+        if (candidates.isEmpty()) return
+
+        var started = false
+        for (uri in candidates) {
+            try {
+                val player = MediaPlayer().apply {
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    setDataSource(applicationContext, uri)
+                    isLooping = true
+                    prepare()
+                }
+                mediaPlayer = player
+                applySafePlayerVolume(currentVolumePercent)
+                player.start()
+                started = true
+                break
+            } catch (_: Exception) {
+                runCatching { mediaPlayer?.release() }
+                mediaPlayer = null
+            }
+        }
+
+        if (started) {
+            if (gentleWakeEnabled && currentVolumePercent < maxSafeVolumePercent) {
+                mainHandler.removeCallbacks(gentleWakeRampRunnable)
+                mainHandler.postDelayed(gentleWakeRampRunnable, 3000L)
+            }
+            return
+        }
+
+        // OEM fallback: use Android Ringtone API on ALARM stream if MediaPlayer failed
+        for (uri in candidates) {
+            val ringtone = runCatching { RingtoneManager.getRingtone(applicationContext, uri) }
+                .getOrNull() ?: continue
+            runCatching {
+                ringtone.audioAttributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    ringtone.isLooping = true
+                }
+                ringtone.play()
+                fallbackRingtone = ringtone
+                return
+            }
+        }
+    }
+
+    private fun requestAlarmAudioFocus() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
-                setDataSource(applicationContext, uri)
-                isLooping = true
-                prepare()
+                .setAcceptsDelayedFocusGain(false)
+                .build()
+            audioFocusRequest = request
+            runCatching { am.requestAudioFocus(request) }
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching {
+                am.requestAudioFocus(
+                    null,
+                    AudioManager.STREAM_ALARM,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+                )
             }
-            mediaPlayer = player
-            applySafePlayerVolume(currentVolumePercent)
-            player.start()
-            if (gentleWakeEnabled && currentVolumePercent < maxSafeVolumePercent) {
-                mainHandler.removeCallbacks(gentleWakeRampRunnable)
-                mainHandler.postDelayed(gentleWakeRampRunnable, 3000L)
+        }
+    }
+
+    private fun abandonAlarmAudioFocus() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioFocusRequest?.let { req ->
+                runCatching { am.abandonAudioFocusRequest(req) }
             }
-        } catch (_: Exception) {
-            stopAudioPlayer()
+            audioFocusRequest = null
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { am.abandonAudioFocus(null) }
         }
     }
 
@@ -455,6 +548,15 @@ class AlarmForegroundService : Service() {
             }
         }
         mediaPlayer = null
+        runCatching {
+            fallbackRingtone?.let { ringtone ->
+                if (ringtone.isPlaying) {
+                    ringtone.stop()
+                }
+            }
+        }
+        fallbackRingtone = null
+        abandonAlarmAudioFocus()
     }
 
     private fun stopRinging() {

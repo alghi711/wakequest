@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakequest/core/database/wakequest_database.dart';
 import 'package:wakequest/core/models/alarm.dart';
@@ -24,6 +25,7 @@ import 'package:wakequest/features/alarms/presentation/alarm_list_page.dart';
 import 'package:wakequest/features/alarms/presentation/quick_alarm_page.dart';
 import 'package:wakequest/features/ringing/models/alarm_ring_session.dart';
 import 'package:wakequest/features/ringing/presentation/alarm_ring_flow_page.dart';
+import 'package:wakequest/features/ringing/presentation/alarm_ring_page.dart';
 import 'package:wakequest/features/ringing/presentation/widgets/alarm_completion_summary_sheet.dart';
 import 'package:wakequest/features/routine_stats/presentation/morning_routine_session_page.dart';
 import 'package:wakequest/features/routine_stats/presentation/routine_stats_page.dart';
@@ -209,16 +211,160 @@ class _WakeQuestHome extends StatefulWidget {
 
 class _WakeQuestHomeState extends State<_WakeQuestHome>
     with WidgetsBindingObserver {
+  int? _activeRingAlarmId;
+  bool _checkingPendingLaunch = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (!kIsWeb) {
+      NativeAlarmScheduler.defaultChannel.setMethodCallHandler(
+        _handleNativeAlarmChannelCall,
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_checkPendingNativeAlarmLaunch());
+      });
+    }
   }
 
   @override
   void dispose() {
+    if (!kIsWeb) {
+      NativeAlarmScheduler.defaultChannel.setMethodCallHandler(null);
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Future<dynamic> _handleNativeAlarmChannelCall(MethodCall call) async {
+    if (call.method == 'onAlarmTriggered' && call.arguments is Map) {
+      final args = Map<String, dynamic>.from(call.arguments as Map);
+      final alarmId = (args['alarmId'] as num?)?.toInt();
+      if (alarmId != null && alarmId > 0) {
+        final fullScreen = args['fullScreenGranted'] as bool? ?? true;
+        final label = args['label'] as String?;
+        await _launchRingFlowForNativeAlarm(
+          alarmId: alarmId,
+          fallbackLabel: label,
+          fullScreenGranted: fullScreen,
+        );
+      }
+      return true;
+    }
+    return null;
+  }
+
+  Future<void> _checkPendingNativeAlarmLaunch() async {
+    if (kIsWeb || !mounted || _checkingPendingLaunch || _activeRingAlarmId != null) {
+      return;
+    }
+    _checkingPendingLaunch = true;
+    try {
+      Map<String, dynamic>? launch;
+      try {
+        launch = await NativeAlarmScheduler.defaultChannel
+            .invokeMapMethod<String, dynamic>('getPendingAlarmLaunch');
+      } on MissingPluginException {
+        return;
+      } on PlatformException {
+        return;
+      }
+
+      if (launch != null) {
+        final alarmId = (launch['alarmId'] as num?)?.toInt();
+        if (alarmId != null && alarmId > 0) {
+          await _launchRingFlowForNativeAlarm(
+            alarmId: alarmId,
+            fallbackLabel: launch['label'] as String?,
+            fullScreenGranted: launch['fullScreenGranted'] as bool? ?? true,
+          );
+          return;
+        }
+      }
+
+      // Also check if AlarmForegroundService is currently actively ringing
+      Map<String, dynamic>? fg;
+      try {
+        fg = await NativeAlarmScheduler.defaultChannel
+            .invokeMapMethod<String, dynamic>('getAlarmForegroundStatus');
+      } on MissingPluginException {
+        return;
+      } on PlatformException {
+        return;
+      }
+
+      if (fg != null && fg['isRunning'] == true) {
+        final activeId = (fg['activeAlarmId'] as num?)?.toInt();
+        if (activeId != null && activeId > 0) {
+          await _launchRingFlowForNativeAlarm(
+            alarmId: activeId,
+            fallbackLabel: fg['activeLabel'] as String?,
+            fullScreenGranted: widget.permissionRepository
+                    ?.isGranted(AppPermissionType.fullScreenIntent) ??
+                true,
+          );
+        }
+      }
+    } finally {
+      _checkingPendingLaunch = false;
+    }
+  }
+
+  Future<void> _launchRingFlowForNativeAlarm({
+    required int alarmId,
+    String? fallbackLabel,
+    required bool fullScreenGranted,
+  }) async {
+    if (!mounted || _activeRingAlarmId == alarmId) return;
+    _activeRingAlarmId = alarmId;
+
+    Alarm? alarm;
+    final repo = widget.alarmRepository;
+    if (repo is SqliteAlarmRepository) {
+      alarm = await repo.fetchAlarmById(alarmId);
+    }
+    alarm ??= repo.getById(alarmId);
+    alarm ??= AlarmRingSession.mockSample().alarm.copyWith(
+          id: alarmId,
+          label: (fallbackLabel != null && fallbackLabel.trim().isNotEmpty)
+              ? fallbackLabel.trim()
+              : 'WakeQuest Alarm',
+        );
+
+    if (!mounted) {
+      _activeRingAlarmId = null;
+      return;
+    }
+
+    final session = AlarmRingSession.fromAlarm(alarm);
+    try {
+      await _pushRingFlowPage(
+        context,
+        session: session,
+        fullScreenGranted: fullScreenGranted,
+        isLiveNativeAlarm: true,
+      );
+    } finally {
+      _activeRingAlarmId = null;
+    }
+  }
+
+  Future<void> _stopNativeAlarmAudioAndFlags(
+    int alarmId, {
+    required bool emergency,
+  }) async {
+    if (kIsWeb) return;
+    const scheduler = NativeAlarmScheduler();
+    await scheduler.stopActiveAlarm(alarmId, emergency: emergency);
+    try {
+      await NativeAlarmScheduler.defaultChannel
+          .invokeMethod<bool>('releaseAlarmWindowFlags');
+    } on MissingPluginException {
+      // Safe no-op in non-Android test environments.
+    } on PlatformException {
+      // Ignore release errors safely.
+    }
   }
 
   @override
@@ -237,6 +383,7 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
         );
         unawaited(recovery.recoverAfterRestart());
       }
+      unawaited(_checkPendingNativeAlarmLaunch());
     }
   }
 
@@ -316,6 +463,20 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
             ?.isGranted(AppPermissionType.fullScreenIntent) ??
         true;
 
+    await _pushRingFlowPage(
+      context,
+      session: session,
+      fullScreenGranted: fullScreenGranted,
+      isLiveNativeAlarm: false,
+    );
+  }
+
+  Future<void> _pushRingFlowPage(
+    BuildContext context, {
+    required AlarmRingSession session,
+    required bool fullScreenGranted,
+    required bool isLiveNativeAlarm,
+  }) async {
     await Navigator.of(context).push<AlarmCompletionSummary>(
       MaterialPageRoute(
         builder: (ringCtx) => AlarmRingFlowPage(
@@ -323,7 +484,46 @@ class _WakeQuestHomeState extends State<_WakeQuestHome>
           fullScreenIntentGranted: fullScreenGranted,
           onRequestFullScreenPermission: () => widget.permissionRepository
               ?.setPermission(AppPermissionType.fullScreenIntent, true),
+          onEmergencyStopTriggered: (_) {
+            if (isLiveNativeAlarm) {
+              unawaited(
+                _stopNativeAlarmAudioAndFlags(
+                  session.alarm.id,
+                  emergency: true,
+                ),
+              );
+            }
+          },
           onFlowCompleted: (summary) {
+            if (isLiveNativeAlarm) {
+              final isEmergency =
+                  summary.action == AlarmRingAction.emergencyStopped;
+              unawaited(
+                _stopNativeAlarmAudioAndFlags(
+                  session.alarm.id,
+                  emergency: isEmergency,
+                ),
+              );
+              if (summary.action == AlarmRingAction.snoozed) {
+                final snoozeMin = session.alarm.snoozeDurationMin > 0
+                    ? session.alarm.snoozeDurationMin
+                    : widget.settings.defaultSnoozeMinutes;
+                final snoozeTarget =
+                    DateTime.now().add(Duration(minutes: snoozeMin));
+                unawaited(
+                  const NativeAlarmScheduler().scheduleAt(
+                    session.alarm.copyWith(enabled: true),
+                    snoozeTarget,
+                  ),
+                );
+              } else if (!session.alarm.repeatEnabled) {
+                widget.alarmRepository.toggleAlarm(session.alarm.id, false);
+              } else {
+                unawaited(
+                  const NativeAlarmScheduler().scheduleAlarm(session.alarm),
+                );
+              }
+            }
             final port = widget.routineStatsPort;
             if (port != null) {
               unawaited(

@@ -81,11 +81,21 @@ object AlarmScheduler {
 
         val exactAllowed = canScheduleExactAlarms(context)
         return if (exactAllowed) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                payload.triggerAtMillis,
-                pendingIntent
+            val showIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_ALARM_ID, payload.alarmId)
+            }
+            val showPendingIntent = PendingIntent.getActivity(
+                context,
+                payload.alarmId + 500_000,
+                showIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            val clockInfo = AlarmManager.AlarmClockInfo(
+                payload.triggerAtMillis,
+                showPendingIntent
+            )
+            alarmManager.setAlarmClock(clockInfo, pendingIntent)
             NativeScheduleResult(
                 scheduled = true,
                 exact = true,
