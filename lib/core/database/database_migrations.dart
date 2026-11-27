@@ -4,7 +4,7 @@ import 'package:wakequest/core/database/database_schema.dart';
 typedef MigrationStep = Future<void> Function(Transaction txn);
 
 class DatabaseMigrations {
-  static const int currentVersion = 8;
+  static const int currentVersion = 9;
 
   static final Map<int, MigrationStep> _migrations = <int, MigrationStep>{
     1: _migrateToV1,
@@ -15,6 +15,7 @@ class DatabaseMigrations {
     6: _migrateToV6,
     7: _migrateToV7,
     8: _migrateToV8,
+    9: _migrateToV9,
   };
 
   static Future<void> onConfigure(Database db) async {
@@ -389,5 +390,65 @@ class DatabaseMigrations {
         });
       }
     }
+  }
+
+  /// v9: Adds analytics-ready columns (`local_date`, `wake_hour`, `wake_minute`,
+  /// `challenges_total`, `challenges_completed_count`, `routine_completion_percent`)
+  /// and composite date/status index on `alarm_logs`, backfilling legacy rows.
+  static Future<void> _migrateToV9(Transaction txn) async {
+    await txn.execute(
+      "ALTER TABLE ${DbTables.alarmLogs} ADD COLUMN local_date TEXT NOT NULL DEFAULT ''",
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarmLogs} ADD COLUMN wake_hour INTEGER',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarmLogs} ADD COLUMN wake_minute INTEGER',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarmLogs} ADD COLUMN challenges_total INTEGER NOT NULL DEFAULT 0',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarmLogs} ADD COLUMN challenges_completed_count INTEGER NOT NULL DEFAULT 0',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.alarmLogs} ADD COLUMN routine_completion_percent INTEGER NOT NULL DEFAULT 0',
+    );
+
+    final legacyRows = await txn.query(
+      DbTables.alarmLogs,
+      columns: ['id', 'dismissed_at', 'fired_at', 'scheduled_at', 'created_at'],
+    );
+    for (final row in legacyRows) {
+      final rawTs = (row['dismissed_at'] as String?) ??
+          (row['fired_at'] as String?) ??
+          (row['scheduled_at'] as String?) ??
+          (row['created_at'] as String?) ??
+          '';
+      final parsed = DateTime.tryParse(rawTs);
+      if (parsed != null) {
+        final dateKey =
+            '${parsed.year.toString().padLeft(4, '0')}-${parsed.month.toString().padLeft(2, '0')}-${parsed.day.toString().padLeft(2, '0')}';
+        await txn.update(
+          DbTables.alarmLogs,
+          {
+            'local_date': dateKey,
+            'wake_hour': parsed.hour,
+            'wake_minute': parsed.minute,
+          },
+          where: 'id = ?',
+          whereArgs: [row['id']],
+        );
+      }
+    }
+
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_alarm_logs_local_date_status '
+      'ON ${DbTables.alarmLogs}(local_date DESC, final_status)',
+    );
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_alarm_logs_emergency_created '
+      'ON ${DbTables.alarmLogs}(emergency_stopped, created_at DESC)',
+    );
   }
 }

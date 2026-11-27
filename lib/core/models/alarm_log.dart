@@ -38,6 +38,12 @@ class AlarmLog {
     this.emergencyStopped = false,
     this.finalVolumePercent = 0,
     this.finalStatus = AlarmLogStatus.scheduled,
+    this.localDate,
+    this.wakeHour,
+    this.wakeMinute,
+    this.challengesTotal = 0,
+    this.challengesCompletedCount = 0,
+    this.routineCompletionPercent = 0,
     required this.createdAt,
   });
 
@@ -56,7 +62,27 @@ class AlarmLog {
   final bool emergencyStopped;
   final int finalVolumePercent;
   final AlarmLogStatus finalStatus;
+  final String? localDate;
+  final int? wakeHour;
+  final int? wakeMinute;
+  final int challengesTotal;
+  final int challengesCompletedCount;
+  final int routineCompletionPercent;
   final DateTime createdAt;
+
+  DateTime get _effectiveWakeTimestamp =>
+      dismissedAt ?? firedAt ?? scheduledAt;
+
+  String get effectiveLocalDate {
+    if (localDate != null && localDate!.isNotEmpty) return localDate!;
+    final ts = _effectiveWakeTimestamp;
+    return '${ts.year.toString().padLeft(4, '0')}-'
+        '${ts.month.toString().padLeft(2, '0')}-'
+        '${ts.day.toString().padLeft(2, '0')}';
+  }
+
+  int get effectiveWakeHour => wakeHour ?? _effectiveWakeTimestamp.hour;
+  int get effectiveWakeMinute => wakeMinute ?? _effectiveWakeTimestamp.minute;
 
   Map<String, Object?> toDbMap({bool includeId = false}) {
     final map = <String, Object?>{
@@ -74,6 +100,12 @@ class AlarmLog {
       'emergency_stopped': emergencyStopped ? 1 : 0,
       'final_volume_percent': finalVolumePercent,
       'final_status': finalStatus.code,
+      'local_date': effectiveLocalDate,
+      'wake_hour': effectiveWakeHour,
+      'wake_minute': effectiveWakeMinute,
+      'challenges_total': challengesTotal,
+      'challenges_completed_count': challengesCompletedCount,
+      'routine_completion_percent': routineCompletionPercent.clamp(0, 100),
       'created_at': createdAt.toIso8601String(),
     };
     if (includeId && id > 0) {
@@ -103,6 +135,14 @@ class AlarmLog {
       emergencyStopped: (row['emergency_stopped'] as int? ?? 0) == 1,
       finalVolumePercent: row['final_volume_percent'] as int? ?? 0,
       finalStatus: AlarmLogStatus.fromCode(row['final_status'] as String?),
+      localDate: (row['local_date'] as String?)?.isNotEmpty == true
+          ? row['local_date'] as String
+          : null,
+      wakeHour: row['wake_hour'] as int?,
+      wakeMinute: row['wake_minute'] as int?,
+      challengesTotal: row['challenges_total'] as int? ?? 0,
+      challengesCompletedCount: row['challenges_completed_count'] as int? ?? 0,
+      routineCompletionPercent: row['routine_completion_percent'] as int? ?? 0,
       createdAt:
           parseOpt(row['created_at']) ?? DateTime.fromMillisecondsSinceEpoch(0),
     );
@@ -124,6 +164,12 @@ class AlarmLog {
     bool? emergencyStopped,
     int? finalVolumePercent,
     AlarmLogStatus? finalStatus,
+    String? localDate,
+    int? wakeHour,
+    int? wakeMinute,
+    int? challengesTotal,
+    int? challengesCompletedCount,
+    int? routineCompletionPercent,
     DateTime? createdAt,
   }) {
     return AlarmLog(
@@ -144,6 +190,14 @@ class AlarmLog {
       emergencyStopped: emergencyStopped ?? this.emergencyStopped,
       finalVolumePercent: finalVolumePercent ?? this.finalVolumePercent,
       finalStatus: finalStatus ?? this.finalStatus,
+      localDate: localDate ?? this.localDate,
+      wakeHour: wakeHour ?? this.wakeHour,
+      wakeMinute: wakeMinute ?? this.wakeMinute,
+      challengesTotal: challengesTotal ?? this.challengesTotal,
+      challengesCompletedCount:
+          challengesCompletedCount ?? this.challengesCompletedCount,
+      routineCompletionPercent:
+          routineCompletionPercent ?? this.routineCompletionPercent,
       createdAt: createdAt ?? this.createdAt,
     );
   }
