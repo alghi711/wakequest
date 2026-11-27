@@ -49,4 +49,14 @@ object CameraVisionBridge {
             "errorType" to errorType
         )
     }
+
+    fun classifyLocalImageMetadata(imagePath: String, modelKey: String): Map<String, Any> {
+        val hasPath = imagePath.trim().isNotEmpty()
+        return mapOf(
+            "processedLocally" to hasPath,
+            "offlineOnly" to true,
+            "modelKey" to modelKey.ifBlank { "mlkit_default" },
+            "candidates" to emptyList<Map<String, Any>>()
+        )
+    }
 }

@@ -385,6 +385,14 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
+                    "classifyLocalImage" -> {
+                        val imagePath = call.argument<String>("imagePath").orEmpty()
+                        val modelKey = call.argument<String>("modelKey") ?: "mlkit_default"
+                        result.success(
+                            CameraVisionBridge.classifyLocalImageMetadata(imagePath, modelKey)
+                        )
+                    }
+
                     else -> result.notImplemented()
                 }
             }
