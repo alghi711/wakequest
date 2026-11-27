@@ -4,7 +4,7 @@ import 'package:wakequest/core/database/database_schema.dart';
 typedef MigrationStep = Future<void> Function(Transaction txn);
 
 class DatabaseMigrations {
-  static const int currentVersion = 7;
+  static const int currentVersion = 8;
 
   static final Map<int, MigrationStep> _migrations = <int, MigrationStep>{
     1: _migrateToV1,
@@ -14,6 +14,7 @@ class DatabaseMigrations {
     5: _migrateToV5,
     6: _migrateToV6,
     7: _migrateToV7,
+    8: _migrateToV8,
   };
 
   static Future<void> onConfigure(Database db) async {
@@ -315,5 +316,78 @@ class DatabaseMigrations {
       'CREATE INDEX IF NOT EXISTS idx_registered_qr_library_value '
       'ON ${DbTables.registeredQrLibrary}(qr_value)',
     );
+  }
+
+  /// v8: Enriches `routines` & `routine_items` metadata, adds `routine_daily_logs`
+  /// for date-indexed check-offs (supporting both post-alarm and standalone runs),
+  /// and seeds a default Morning Routine if none exists.
+  static Future<void> _migrateToV8(Transaction txn) async {
+    await txn.execute(
+      'ALTER TABLE ${DbTables.routines} ADD COLUMN updated_at TEXT',
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.routineItems} ADD COLUMN duration_min INTEGER NOT NULL DEFAULT 5',
+    );
+    await txn.execute(
+      "ALTER TABLE ${DbTables.routineItems} ADD COLUMN icon_code TEXT NOT NULL DEFAULT 'sun'",
+    );
+    await txn.execute(
+      'ALTER TABLE ${DbTables.routineItems} ADD COLUMN created_at TEXT',
+    );
+
+    await txn.execute('''
+      CREATE TABLE IF NOT EXISTS ${DbTables.routineDailyLogs} (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        log_date TEXT NOT NULL,
+        routine_item_id INTEGER NOT NULL,
+        alarm_log_id INTEGER,
+        status TEXT NOT NULL DEFAULT 'DONE',
+        completed_at TEXT,
+        updated_at TEXT NOT NULL,
+        UNIQUE(log_date, routine_item_id),
+        FOREIGN KEY (routine_item_id) REFERENCES ${DbTables.routineItems}(id) ON DELETE CASCADE,
+        FOREIGN KEY (alarm_log_id) REFERENCES ${DbTables.alarmLogs}(id) ON DELETE SET NULL
+      )
+    ''');
+
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_routine_logs_alarm_status '
+      'ON ${DbTables.routineLogs}(alarm_log_id, status)',
+    );
+    await txn.execute(
+      'CREATE INDEX IF NOT EXISTS idx_routine_daily_logs_date_status '
+      'ON ${DbTables.routineDailyLogs}(log_date DESC, status)',
+    );
+
+    final existingRoutines = await txn.query(DbTables.routines, limit: 1);
+    if (existingRoutines.isEmpty) {
+      final nowIso = DateTime.now().toIso8601String();
+      final routineId = await txn.insert(DbTables.routines, {
+        'name': 'Rutinitas Pagi Utama',
+        'is_active': 1,
+        'created_at': nowIso,
+        'updated_at': nowIso,
+      });
+
+      const starterItems = <(String title, int duration, String icon)>[
+        ('Minum 1 gelas air putih', 2, 'water'),
+        ('Rapikan tempat tidur', 3, 'bed'),
+        ('Stretching ringan 5 menit', 5, 'stretch'),
+        ('Cuci muka & sikat gigi', 5, 'hygiene'),
+        ('Tulis 3 prioritas hari ini', 4, 'note'),
+      ];
+      for (var i = 0; i < starterItems.length; i++) {
+        final item = starterItems[i];
+        await txn.insert(DbTables.routineItems, {
+          'routine_id': routineId,
+          'title': item.$1,
+          'order_index': i,
+          'is_enabled': 1,
+          'duration_min': item.$2,
+          'icon_code': item.$3,
+          'created_at': nowIso,
+        });
+      }
+    }
   }
 }
