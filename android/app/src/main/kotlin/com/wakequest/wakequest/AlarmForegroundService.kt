@@ -270,15 +270,14 @@ class AlarmForegroundService : Service() {
         MainActivity.notifyAlarmTriggeredFromService(alarmId, label, fullScreenAllowed)
         if (fullScreenAllowed) {
             runCatching {
-                val launchIntent = Intent(this, MainActivity::class.java).apply {
-                    action = ACTION_OPEN_ALARM_SCREEN
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
-                    putExtra(AlarmScheduler.EXTRA_ALARM_LABEL, label)
-                    putExtra(EXTRA_FULL_SCREEN_GRANTED, true)
-                }
+                val launchIntent = Intent(this, MainActivity::class.java)
+                launchIntent.action = ACTION_OPEN_ALARM_SCREEN
+                launchIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                launchIntent.putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
+                launchIntent.putExtra(AlarmScheduler.EXTRA_ALARM_LABEL, label)
+                launchIntent.putExtra(EXTRA_FULL_SCREEN_GRANTED, true)
                 startActivity(launchIntent)
             }
         }
